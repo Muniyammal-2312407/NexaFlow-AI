@@ -106,7 +106,7 @@ class TaskPlanner:
         file_hint = str(attached_file_path) if attached_file_path else str(SAMPLE_DATA_DIR / "sample_sales.xlsx")
         dir_hint = str(target_directory) if target_directory else str(DEMO_ORGANIZE_DIR)
 
-        prompt = f"""You are TaskPilot AI's planning module (Track 1: Autopilot).
+        prompt = f"""You are NexaFlow AI's planning module (Track 1: Autopilot).
 Convert the user request into a JSON execution plan using ONLY the approved tools below.
 
 Approved tools:

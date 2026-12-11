@@ -24,7 +24,7 @@ def _build_markdown_report(
     step_summaries: list[dict[str, Any]],
 ) -> str:
     lines = [
-        "# TaskPilot AI – Execution Report",
+        "# NexaFlow AI – Execution Report",
         "",
         f"- **Task ID:** `{task_id}`",
         f"- **Generated At:** {utc_now_iso()}",
@@ -163,7 +163,7 @@ def _build_markdown_report(
             )
         lines.append("")
 
-    lines.append("*Generated autonomously by TaskPilot AI with verified tool outputs.*")
+    lines.append("*Generated autonomously by NexaFlow AI with verified tool outputs.*")
     return "\n".join(lines)
 
 
@@ -214,7 +214,7 @@ def _build_html_report(
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>TaskPilot AI Report - {html.escape(task_id)}</title>
+<title>NexaFlow AI Report - {html.escape(task_id)}</title>
 {plotly_head}
 <style>
   body {{ font-family: 'Segoe UI', system-ui, sans-serif; background: #F5F7FB; color: #202938; margin: 0; padding: 32px; }}
@@ -233,7 +233,7 @@ def _build_html_report(
 <body>
 <div class="container">
   <div class="header">
-    <h1>TaskPilot AI — Execution Report</h1>
+    <h1>NexaFlow AI — Execution Report</h1>
     <p>Task ID: {html.escape(task_id)} | Request: {html.escape(user_request)}</p>
   </div>
   {metrics_cards}

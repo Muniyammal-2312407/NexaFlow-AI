@@ -24,7 +24,7 @@ def _build_summary_rows(
     metrics = analysis_data.get("sales_metrics", {})
     top = metrics.get("top_selling_product", {})
     rows: list[list[Any]] = [
-        ["TaskPilot AI — Automated Workbook Summary", "", "", ""],
+        ["NexaFlow AI — Automated Workbook Summary", "", "", ""],
         ["Generated At", utc_now_iso(), "Source File", source_name],
         ["", "", "", ""],
         ["KEY METRICS", "VALUE", "DETAILS", ""],

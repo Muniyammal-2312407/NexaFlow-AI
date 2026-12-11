@@ -1,4 +1,4 @@
-"""Midnight Indigo & Electric Violet CSS theme and subtle accessible animations."""
+"""NexaFlow AI — Midnight Indigo & Electric Violet CSS design system."""
 
 from __future__ import annotations
 
@@ -8,110 +8,146 @@ from config import THEME
 
 
 def inject_premium_css() -> None:
-    """Inject Midnight Indigo & Electric Violet workspace styling into Streamlit."""
+    """Inject refined Midnight Indigo & Electric Violet styling and typography."""
     st.markdown(
         f"""
         <style>
-          /* Hide unnecessary Streamlit chrome while keeping sidebar toggle usable */
+          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+          /* Clean up non-essential Streamlit chrome while preserving sidebar toggle */
           #MainMenu {{ visibility: hidden; }}
           footer {{ visibility: hidden; }}
           header[data-testid="stHeader"] {{
               background: transparent;
           }}
 
-          /* Global dark surface & typography */
+          /* Global typography & surface */
           .stApp {{
               background-color: {THEME['background']};
               color: {THEME['text']};
               font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+              font-size: 15.5px;
+              line-height: 1.58;
           }}
           .block-container {{
-              max-width: 1060px;
-              padding-top: 1.6rem;
-              padding-bottom: 2.2rem;
+              max-width: 1120px;
+              padding-top: 1.5rem;
+              padding-bottom: 2.4rem;
           }}
 
-          /* Compact dark sidebar */
+          /* Typography scale */
+          h1, .nf-page-title {{
+              font-size: 32px !important;
+              font-weight: 700 !important;
+              line-height: 1.2 !important;
+              letter-spacing: -0.02em;
+              color: {THEME['text']} !important;
+              margin: 0 0 6px 0 !important;
+          }}
+          h2, h3, .nf-section-title {{
+              font-size: 21px !important;
+              font-weight: 600 !important;
+              line-height: 1.3 !important;
+              color: {THEME['text']} !important;
+          }}
+          .nf-page-desc {{
+              font-size: 15.5px;
+              color: {THEME['muted']};
+              margin: 0 0 18px 0;
+          }}
+          .nf-meta {{
+              font-size: 13px;
+              color: {THEME['muted']};
+          }}
+
+          /* Left Sidebar (#191F38) */
           section[data-testid="stSidebar"] {{
               background-color: {THEME['sidebar']};
               border-right: 1px solid {THEME['border']};
-              min-width: 268px;
-              max-width: 288px;
+              min-width: 272px;
+              max-width: 294px;
           }}
           section[data-testid="stSidebar"] * {{
               color: {THEME['text']};
           }}
           section[data-testid="stSidebar"] .stRadio > div {{
-              gap: 2px;
+              gap: 3px;
           }}
           section[data-testid="stSidebar"] .stRadio label {{
-              padding: 7px 11px;
+              padding: 8px 12px;
               border-radius: 10px;
               border: 1px solid transparent;
-              font-size: 13.5px;
-              transition: background-color 160ms ease, border-color 160ms ease;
+              font-size: 14.5px;
+              font-weight: 500;
+              transition: background-color 180ms ease, border-color 180ms ease;
           }}
           section[data-testid="stSidebar"] .stRadio label:hover {{
               background-color: rgba(118, 87, 246, 0.12);
               border-color: rgba(118, 87, 246, 0.28);
           }}
 
-          /* Brand block */
-          .tp-brand {{
+          /* Brand header */
+          .nf-brand {{
               display: flex;
               align-items: center;
               gap: 11px;
-              padding: 2px 2px 12px 2px;
+              padding: 4px 2px 12px 2px;
           }}
-          .tp-brand-icon {{
-              width: 36px;
-              height: 36px;
-              border-radius: 11px;
-              background: linear-gradient(135deg, {THEME['primary']} 0%, #5B3EE6 100%);
-              color: #FFFFFF !important;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-size: 17px;
-              font-weight: 700;
-              box-shadow: 0 4px 14px rgba(118, 87, 246, 0.35);
-          }}
-          .tp-brand-title {{
-              font-size: 16px;
+          .nf-brand-title {{
+              font-size: 18px;
               font-weight: 700;
               color: {THEME['text']};
               line-height: 1.15;
+              letter-spacing: -0.01em;
           }}
-          .tp-brand-sub {{
-              font-size: 11px;
+          .nf-brand-sub {{
+              font-size: 12.5px;
               color: {THEME['muted']};
               font-weight: 500;
               margin-top: 2px;
           }}
 
-          /* Buttons & subtle violet gradient for primary CTA */
+          /* App header inside main area */
+          .nf-app-header {{
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              flex-wrap: wrap;
+              gap: 12px;
+              padding-bottom: 12px;
+              margin-bottom: 12px;
+              border-bottom: 1px solid {THEME['border']};
+          }}
+          .nf-app-header-left {{
+              display: flex;
+              align-items: center;
+              gap: 12px;
+          }}
+
+          /* Buttons */
           .stButton > button[kind="primary"],
           .stDownloadButton > button {{
-              background: linear-gradient(135deg, {THEME['primary']} 0%, #6042E8 100%) !important;
+              background: linear-gradient(135deg, {THEME['primary']} 0%, #5F42E6 100%) !important;
               color: #FFFFFF !important;
               border: 1px solid rgba(167, 139, 250, 0.35) !important;
               border-radius: 10px !important;
               font-weight: 600 !important;
-              box-shadow: 0 4px 14px rgba(118, 87, 246, 0.25);
-              transition: transform 160ms ease, box-shadow 180ms ease, filter 180ms ease;
+              font-size: 14.5px !important;
+              box-shadow: 0 4px 12px rgba(118, 87, 246, 0.22);
+              transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
           }}
           .stButton > button[kind="primary"]:hover,
           .stDownloadButton > button:hover {{
-              filter: brightness(1.08);
-              box-shadow: 0 6px 18px rgba(118, 87, 246, 0.38);
+              filter: brightness(1.07);
+              box-shadow: 0 6px 18px rgba(118, 87, 246, 0.32);
           }}
-          .stButton > button[kind="secondary"],
           .stButton > button:not([kind="primary"]) {{
               background-color: {THEME['card']};
               color: {THEME['text']};
               border: 1px solid {THEME['border']};
               border-radius: 10px;
-              transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+              font-size: 14px;
+              transition: border-color 180ms ease, background-color 180ms ease, transform 160ms ease;
           }}
           .stButton > button:not([kind="primary"]):hover {{
               border-color: {THEME['secondary_accent']};
@@ -119,156 +155,152 @@ def inject_premium_css() -> None:
           }}
 
           /* Cards & KPIs */
-          .tp-card {{
+          .nf-card {{
               background: {THEME['card']};
               border: 1px solid {THEME['border']};
               border-radius: 14px;
-              padding: 16px 18px;
-              margin-bottom: 12px;
-              box-shadow: 0 4px 16px rgba(6, 9, 22, 0.22);
+              padding: 18px 20px;
+              margin-bottom: 14px;
+              box-shadow: 0 4px 14px rgba(6, 9, 22, 0.20);
+              transition: border-color 180ms ease;
           }}
-          .tp-kpi-label {{
-              font-size: 11px;
-              font-weight: 700;
+          .nf-kpi-label {{
+              font-size: 12.5px;
+              font-weight: 600;
               color: {THEME['muted']};
               text-transform: uppercase;
-              letter-spacing: 0.06em;
+              letter-spacing: 0.04em;
           }}
-          .tp-kpi-value {{
-              font-size: 25px;
-              font-weight: 700;
-              color: {THEME['text']};
-              margin-top: 6px;
-          }}
-
-          /* Badges */
-          .tp-badge {{
-              display: inline-flex;
-              align-items: center;
-              gap: 6px;
-              padding: 3px 10px;
-              border-radius: 999px;
-              font-size: 11.5px;
-              font-weight: 600;
-          }}
-          .tp-badge-success {{ background: rgba(34, 201, 147, 0.14); color: {THEME['success']}; border: 1px solid rgba(34, 201, 147, 0.35); }}
-          .tp-badge-warning {{ background: rgba(245, 184, 75, 0.14); color: {THEME['warning']}; border: 1px solid rgba(245, 184, 75, 0.35); }}
-          .tp-badge-info {{ background: rgba(118, 87, 246, 0.16); color: {THEME['secondary_accent']}; border: 1px solid rgba(118, 87, 246, 0.42); }}
-          .tp-badge-danger {{ background: rgba(240, 120, 120, 0.14); color: {THEME['danger']}; border: 1px solid rgba(240, 120, 120, 0.35); }}
-
-          /* Welcome hero */
-          .tp-welcome-hero {{
-              max-width: 720px;
-              margin: 26px auto 18px auto;
-              text-align: center;
-              padding: 28px 24px 18px 24px;
-              background: linear-gradient(180deg, rgba(28, 36, 64, 0.88) 0%, rgba(20, 26, 48, 0.92) 100%);
-              border: 1px solid {THEME['border']};
-              border-radius: 18px;
-              box-shadow: 0 10px 30px rgba(6, 9, 22, 0.30);
-          }}
-          .tp-welcome-title {{
+          .nf-kpi-value {{
               font-size: 28px;
               font-weight: 700;
               color: {THEME['text']};
-              margin: 0 0 8px 0;
-              letter-spacing: -0.02em;
+              margin-top: 6px;
+              line-height: 1.15;
           }}
-          .tp-welcome-lead {{
-              font-size: 16px;
-              font-weight: 500;
-              color: {THEME['secondary_accent']};
-              margin: 0 0 8px 0;
-          }}
-          .tp-welcome-sub {{
-              font-size: 14px;
+          .nf-kpi-sub {{
+              font-size: 12.5px;
               color: {THEME['muted']};
-              margin: 0;
+              margin-top: 4px;
           }}
 
-          /* Chat messages */
-          .tp-msg-row {{
+          /* Empty state card */
+          .nf-empty-state {{
+              background: {THEME['chat_surface']};
+              border: 1px dashed {THEME['border']};
+              border-radius: 14px;
+              padding: 26px 20px;
+              text-align: center;
+              color: {THEME['muted']};
+              font-size: 15px;
+              margin: 8px 0 14px 0;
+          }}
+
+          /* Badges */
+          .nf-badge {{
+              display: inline-flex;
+              align-items: center;
+              gap: 6px;
+              padding: 4px 11px;
+              border-radius: 999px;
+              font-size: 12.5px;
+              font-weight: 600;
+          }}
+          .nf-badge-success {{ background: rgba(34, 201, 147, 0.14); color: {THEME['success']}; border: 1px solid rgba(34, 201, 147, 0.35); }}
+          .nf-badge-warning {{ background: rgba(245, 184, 75, 0.14); color: {THEME['warning']}; border: 1px solid rgba(245, 184, 75, 0.35); }}
+          .nf-badge-info {{ background: rgba(118, 87, 246, 0.16); color: {THEME['secondary_accent']}; border: 1px solid rgba(118, 87, 246, 0.40); }}
+          .nf-badge-danger {{ background: rgba(240, 120, 120, 0.14); color: {THEME['danger']}; border: 1px solid rgba(240, 120, 120, 0.35); }}
+
+          /* Welcome hero (34-40px welcome heading) */
+          .nf-welcome-hero {{
+              max-width: 760px;
+              margin: 22px auto 20px auto;
+              text-align: center;
+              padding: 30px 28px 24px 28px;
+              background: linear-gradient(180deg, rgba(28, 36, 64, 0.90) 0%, rgba(20, 26, 48, 0.96) 100%);
+              border: 1px solid {THEME['border']};
+              border-radius: 18px;
+              box-shadow: 0 10px 28px rgba(6, 9, 22, 0.28);
+          }}
+          .nf-welcome-heading {{
+              font-size: 36px;
+              font-weight: 700;
+              line-height: 1.18;
+              letter-spacing: -0.025em;
+              color: {THEME['text']};
+              margin: 12px 0 10px 0;
+          }}
+          .nf-welcome-sub {{
+              font-size: 16px;
+              color: {THEME['muted']};
+              max-width: 580px;
+              margin: 0 auto;
+              line-height: 1.55;
+          }}
+
+          /* Chat message bubbles */
+          .nf-msg-row {{
               display: flex;
               flex-direction: column;
-              margin-bottom: 12px;
+              margin-bottom: 10px;
           }}
-          .tp-msg-user {{
+          .nf-msg-user {{
               align-self: flex-end;
               max-width: 78%;
               background: linear-gradient(135deg, rgba(118, 87, 246, 0.24) 0%, rgba(167, 139, 250, 0.14) 100%);
-              border: 1px solid rgba(118, 87, 246, 0.48);
+              border: 1px solid rgba(118, 87, 246, 0.45);
               color: {THEME['text']};
               border-radius: 16px 16px 4px 16px;
-              padding: 12px 16px;
-              line-height: 1.5;
+              padding: 13px 17px;
+              font-size: 15.5px;
+              line-height: 1.55;
           }}
-          .tp-msg-assistant-head {{
+          .nf-msg-assistant-head {{
               display: flex;
               align-items: center;
               gap: 9px;
               margin-bottom: 6px;
           }}
-          .tp-ai-avatar {{
-              width: 24px;
-              height: 24px;
-              border-radius: 7px;
-              background: linear-gradient(135deg, {THEME['primary']} 0%, {THEME['secondary_accent']} 100%);
-              color: #FFFFFF;
-              display: inline-flex;
-              align-items: center;
-              justify-content: center;
-              font-size: 13px;
-              font-weight: 700;
-          }}
-          .tp-msg-assistant-body {{
-              background: {THEME['chat_surface']};
-              border: 1px solid {THEME['border']};
-              border-radius: 4px 16px 16px 16px;
-              padding: 14px 18px;
-              margin-bottom: 8px;
-              color: {THEME['text']};
-          }}
-          .tp-msg-meta {{
-              font-size: 11px;
+          .nf-msg-meta {{
+              font-size: 12.5px;
               color: {THEME['muted']};
-              margin-bottom: 4px;
           }}
-          .tp-file-chip {{
+          .nf-file-chip {{
               display: inline-flex;
               align-items: center;
-              gap: 5px;
+              gap: 6px;
               background: {THEME['card']};
               border: 1px solid {THEME['border']};
               border-radius: 8px;
-              padding: 3px 9px;
-              font-size: 12px;
+              padding: 4px 10px;
+              font-size: 13px;
               color: {THEME['secondary_accent']};
               font-weight: 600;
               margin-top: 6px;
           }}
 
           /* Compact Activity Stages */
-          .tp-stage-grid {{
+          .nf-stage-grid {{
               display: grid;
               grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
               gap: 8px;
               margin-top: 8px;
           }}
-          .tp-stage-pill {{
+          .nf-stage-pill {{
               border-radius: 10px;
               padding: 8px 10px;
-              font-size: 12px;
+              font-size: 12.5px;
               border: 1px solid {THEME['border']};
               background: {THEME['chat_surface']};
               color: {THEME['muted']};
           }}
-          .tp-st-completed {{ background: rgba(34, 201, 147, 0.11); border-color: rgba(34, 201, 147, 0.42); color: {THEME['success']}; font-weight: 600; }}
-          .tp-st-running {{ background: rgba(118, 87, 246, 0.16); border-color: {THEME['primary']}; color: {THEME['secondary_accent']}; font-weight: 600; }}
-          .tp-st-approval {{ background: rgba(245, 184, 75, 0.14); border-color: rgba(245, 184, 75, 0.45); color: {THEME['warning']}; font-weight: 600; }}
-          .tp-st-failed {{ background: rgba(240, 120, 120, 0.14); border-color: rgba(240, 120, 120, 0.45); color: {THEME['danger']}; font-weight: 600; }}
-          .tp-st-waiting {{ background: {THEME['chat_surface']}; border-color: {THEME['border']}; color: {THEME['muted']}; }}
+          .nf-st-completed {{ background: rgba(34, 201, 147, 0.11); border-color: rgba(34, 201, 147, 0.42); color: {THEME['success']}; font-weight: 600; }}
+          .nf-st-running {{ background: rgba(118, 87, 246, 0.16); border-color: {THEME['primary']}; color: {THEME['secondary_accent']}; font-weight: 600; }}
+          .nf-st-approval {{ background: rgba(245, 184, 75, 0.14); border-color: rgba(245, 184, 75, 0.45); color: {THEME['warning']}; font-weight: 600; }}
+          .nf-st-failed {{ background: rgba(240, 120, 120, 0.14); border-color: rgba(240, 120, 120, 0.45); color: {THEME['danger']}; font-weight: 600; }}
+          .nf-st-waiting {{ background: {THEME['chat_surface']}; border-color: {THEME['border']}; color: {THEME['muted']}; }}
 
-          .tp-pulse-dot {{
+          .nf-pulse-dot {{
               display: inline-block;
               width: 8px;
               height: 8px;
@@ -277,28 +309,29 @@ def inject_premium_css() -> None:
               margin-right: 6px;
           }}
 
-          /* Floating chat input with subtle violet focus glow */
+          /* Floating chat composer */
           div[data-testid="stChatInput"] {{
               background: {THEME['chat_surface']} !important;
               border: 1px solid {THEME['border']} !important;
               border-radius: 16px !important;
-              box-shadow: 0 6px 24px rgba(6, 9, 22, 0.35);
+              box-shadow: 0 6px 22px rgba(6, 9, 22, 0.30);
               transition: border-color 180ms ease, box-shadow 180ms ease;
           }}
           div[data-testid="stChatInput"]:focus-within {{
               border-color: {THEME['primary']} !important;
-              box-shadow: 0 0 0 3px rgba(118, 87, 246, 0.25), 0 8px 26px rgba(6, 9, 22, 0.45) !important;
+              box-shadow: 0 0 0 3px rgba(118, 87, 246, 0.24), 0 8px 26px rgba(6, 9, 22, 0.40) !important;
           }}
           div[data-testid="stChatInput"] textarea {{
               color: {THEME['text']} !important;
+              font-size: 15.5px !important;
           }}
 
-          /* Dark inputs, expanders, bordered containers, and sidebar footer */
+          /* Containers, expanders, footer */
           div[data-testid="stVerticalBlockBorderWrapper"] {{
               background-color: {THEME['chat_surface']};
               border: 1px solid {THEME['border']} !important;
               border-radius: 14px !important;
-              padding: 6px 10px;
+              padding: 8px 12px;
               margin-bottom: 10px;
           }}
           div[data-testid="stExpander"] {{
@@ -306,43 +339,43 @@ def inject_premium_css() -> None:
               border: 1px solid {THEME['border']};
               border-radius: 12px;
           }}
-          .tp-user-footer {{
+          .nf-user-footer {{
               border-top: 1px solid {THEME['border']};
               padding-top: 10px;
               margin-top: 12px;
-              font-size: 12px;
+              font-size: 13px;
               color: {THEME['muted']};
-              line-height: 1.45;
+              line-height: 1.5;
           }}
-          .tp-check-pop {{
+          .nf-check-pop {{
               display: inline-block;
           }}
 
-          /* Subtle, lightweight animations respecting reduced motion */
+          /* Subtle 150-300ms animations respecting reduced-motion preference */
           @media (prefers-reduced-motion: no-preference) {{
-              @keyframes tpFadeUp {{
+              @keyframes nfFadeUp {{
                   from {{ opacity: 0; transform: translateY(6px); }}
                   to {{ opacity: 1; transform: translateY(0); }}
               }}
-              @keyframes tpPulseDot {{
+              @keyframes nfPulseDot {{
                   0%, 100% {{ opacity: 1; transform: scale(1); }}
-                  50% {{ opacity: 0.45; transform: scale(1.25); }}
+                  50% {{ opacity: 0.45; transform: scale(1.22); }}
               }}
-              @keyframes tpCheckPop {{
-                  0% {{ opacity: 0; transform: scale(0.8); }}
+              @keyframes nfCheckPop {{
+                  0% {{ opacity: 0; transform: scale(0.82); }}
                   100% {{ opacity: 1; transform: scale(1); }}
               }}
-              .tp-msg-row, .tp-card {{
-                  animation: tpFadeUp 200ms ease-out;
+              .nf-msg-row, .nf-card {{
+                  animation: nfFadeUp 200ms ease-out;
               }}
-              .tp-pulse-dot {{
-                  animation: tpPulseDot 1.4s ease-in-out infinite;
+              .nf-pulse-dot {{
+                  animation: nfPulseDot 1.4s ease-in-out infinite;
               }}
-              .tp-check-pop {{
-                  animation: tpCheckPop 220ms ease-out;
+              .nf-check-pop {{
+                  animation: nfCheckPop 220ms ease-out;
               }}
               .stButton > button:active {{
-                  transform: scale(0.98);
+                  transform: scale(0.985);
               }}
           }}
 
@@ -351,8 +384,11 @@ def inject_premium_css() -> None:
                   padding-left: 1rem;
                   padding-right: 1rem;
               }}
-              .tp-msg-user {{
+              .nf-msg-user {{
                   max-width: 92%;
+              }}
+              .nf-welcome-heading {{
+                  font-size: 28px;
               }}
           }}
         </style>

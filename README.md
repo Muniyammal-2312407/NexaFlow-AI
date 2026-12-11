@@ -1,12 +1,12 @@
-# 🧭 TaskPilot AI — Conversational Autonomous AI Agent
+# NexaFlow AI — From Intent to Action.
 
 **Selected Hackathon Track:** **Track 1 – Autopilot** (*Beyond the Chat Box – AI Agent Hackathon* by Vlinder)
 
-TaskPilot AI is a conversational, human-in-the-loop autonomous AI Agent built with **Python**, **Streamlit**, **Pandas**, **OpenPyXL**, **Plotly**, and **SQLite** (with optional **Google Gemini API** integration). Unlike a normal chatbot that only generates text, TaskPilot AI communicates naturally across multi-turn conversations, asks clarification questions when needed, combines follow-up instructions, builds structured plans, runs real tools, pauses for human approval before modifying files, verifies outputs on disk, and persists conversations, background jobs, and memory in SQLite.
+**NexaFlow AI** is a conversational, human-in-the-loop autonomous AI Agent built with **Python**, **Streamlit**, **Pandas**, **OpenPyXL**, **Plotly**, and **SQLite** (with optional **Google Gemini API** integration). Unlike conventional chatbots that only generate text, NexaFlow AI understands natural-language objectives across multi-turn conversations, builds execution plans, runs real tools, pauses for human approval before sensitive file operations, verifies deliverables on disk, and tracks real execution analytics in SQLite.
 
 ---
 
-## 1. What Problem TaskPilot AI Solves
+## 1. What Problem NexaFlow AI Solves
 
 Analysts, students, and operations teams spend hours on repetitive spreadsheet and reporting workflows:
 - Auditing multi-sheet Excel workbooks for missing values and duplicate rows.
@@ -14,57 +14,38 @@ Analysts, students, and operations teams spend hours on repetitive spreadsheet a
 - Building formatted `Summary` worksheets without overwriting original data.
 - Generating HTML & Markdown reports, sorting output files into folders, and verifying deliverables.
 
-Normal chatbots only reply with text instructions. TaskPilot AI **acts** end-to-end under strict safety guardrails.
-
-## 2. Why It Is an AI Agent Rather Than a Normal Chatbot
-
-1. **Multi-Turn Intent & Clarification (`agent/conversation.py`):** Recognizes greetings, ambiguous requests, file uploads without instructions, additive follow-up instructions (*"Also generate a summary sheet"*), and grounded Q&A over real tool outputs.
-2. **Structured Planning & Dynamic Tool Selection (`agent/planner.py`):** Maps natural-language goals into validated multi-step plans across 8 tools (`ToolRegistry`).
-3. **Real-World Execution & Checkpoints (`agent/executor.py`, `agent/job_manager.py`):** Runs real Pandas/OpenPyXL/Plotly/file operations with bounded retries, background job checkpoints, duplicate prevention, and restart recovery.
-4. **Human-in-the-Loop Safety & Verification (`safety/`, `tools/file_verifier.py`):** Previews proposed workbook edits and file moves inside chat, waits for approval, verifies generated files with SHA-256 and `openpyxl`, and logs every decision.
+Standard chatbots only reply with text instructions. NexaFlow AI **executes** the workflow end-to-end safely.
 
 ---
 
-## 3. How the Agent Works
+## 2. System Architecture
 
 ```text
-USER CONVERSATION
-  → INTENT UNDERSTANDING (clarification, follow-up, or execution)
-  → TASK PLANNING (Local Deterministic Planner or optional Gemini AI)
-  → TOOL SELECTION (8-tool structured registry)
-  → PERMISSION CHECK (workspace bounds, extension/size, prompt scan)
-  → REAL TOOL EXECUTION (with checkpoints & retries)
-  → HUMAN APPROVAL GATE (when creating updated workbooks or moving files)
-  → RESULT VERIFICATION (disk existence, SHA-256, openpyxl Summary check)
-  → FINAL RESPONSE (completion card, charts & downloadable artifacts)
-```
-
----
-
-## 4. System Architecture
-
-```text
-TaskPilot-AI/
-├── app.py                        # Streamlit 7-page workspace (AI Agent primary chat screen)
-├── config.py                     # Theme (#F7F8FC, #FFFFFF, #5267E8), paths & limits
+├── app.py                        # Streamlit 6-page workspace (Chat primary + Operations Dashboard)
+├── config.py                     # NexaFlow AI identity, Midnight Indigo palette, workspace limits
 ├── requirements.txt              # Reproducible dependencies
 ├── .env.example                  # Environment template (API keys never committed)
 ├── .gitignore                    # Excludes .env, data/, logs/, outputs/, uploads/
 │
+├── assets/
+│   ├── nexaflow_logo.svg         # Full NexaFlow AI vector lockup
+│   ├── nexaflow_icon.svg         # Compact vector emblem
+│   └── nexaflow_icon.png         # Browser favicon & compact icon
+│
 ├── ui/
-│   ├── styles.py                 # Premium enterprise AI SaaS CSS styling
-│   └── components.py             # Chat bubbles, Live Activity Panel, Approval & Completion cards
+│   ├── styles.py                 # Midnight Indigo & Electric Violet CSS + Inter typography
+│   └── components.py             # Logo headers, chat bubbles, collapsible Agent Activity, Approval & Completion cards
 │
 ├── agent/
-│   ├── conversation.py           # Multi-turn ConversationEngine + 8-stage activity snapshots
+│   ├── conversation.py           # Multi-turn ConversationEngine + collapsible activity snapshots
 │   ├── planner.py                # Local Deterministic Planner + optional Gemini JSON planner
 │   ├── executor.py               # 8-stage execution engine, checkpoints & approval resume
 │   ├── verifier.py               # Independent verification of tool outputs & artifacts
 │   ├── memory.py                 # Working AgentMemory snapshots & persistent memory bridge
 │   └── job_manager.py            # SQLite background job queue, deduplication & crash recovery
 │
-├── tools/
-│   ├── registry.py               # Structured ToolRegistry (8 approved tools, schemas & permissions)
+├── tools/                        # 8-Tool Registry (no eval() or arbitrary shell execution)
+│   ├── registry.py               # Structured ToolRegistry with schemas & permissions
 │   ├── tabular_utils.py          # Shared Pandas/NumPy/Plotly profiling & untrusted-cell scanner
 │   ├── csv_analyzer.py           # CSV dataset analyzer
 │   ├── excel_analyzer.py         # Multi-sheet .xlsx analyzer (openpyxl + Pandas)
@@ -75,34 +56,16 @@ TaskPilot-AI/
 │   ├── calculator.py             # Safe AST-whitelisted mathematical evaluator
 │   └── file_verifier.py          # Disk verification (existence, size, SHA-256, openpyxl check)
 │
-├── safety/
-│   ├── permissions.py            # Workspace confinement & protected path blocking
-│   ├── validator.py              # File type/size validation & untrusted instruction scanner
-│   └── approval.py               # Human approval queue & SQLite safety_audit table
-│
-├── database/
-│   ├── db.py                     # SQLite schema initialization (8 tables)
-│   ├── conversations.py          # Persistent conversations & multi-turn message store
-│   ├── history.py                # Task history, step details & dashboard KPIs
-│   ├── jobs.py                   # Background job persistence & idempotency checks
-│   └── memory_store.py           # User-scoped persistent memory (outcomes, preferences, tool freq)
-│
-├── utils/
-│   ├── logger.py                 # Automatic secret/API-key redacting logger
-│   └── helpers.py                # JSON-safe serialization & sample data seeding
-│
-├── sample_data/
-│   ├── sample_sales.xlsx         # Multi-sheet sample sales workbook (Sales_Data + Product_Catalog)
-│   ├── sample_sales.csv          # Sample CSV sales dataset
-│   ├── sample_notes.txt          # Sample strategy document
-│   └── demo_workspace/           # Unorganized sample files for File Organizer demo
-│
-└── tests/                        # 29 automated pytest tests
+├── safety/                       # Workspace sandboxing, validation, untrusted doc scan, approval queue
+├── database/                     # SQLite persistence (8 tables: tasks, steps, logs, jobs, memory, audit, conversations, messages)
+├── utils/                        # Secret-redacting logger, JSON-safe helpers, demo data seeding
+├── sample_data/                  # sample_sales.xlsx, sample_sales.csv, sample_notes.txt, demo_workspace/
+└── tests/                        # 31 automated pytest tests
 ```
 
 ---
 
-## 5. Tool Execution (`ToolRegistry`)
+## 3. Registered Tools (`ToolRegistry`)
 
 | Tool | Role | Mutating | Approval Required |
 | --- | --- | :---: | :---: |
@@ -117,34 +80,17 @@ TaskPilot-AI/
 
 ---
 
-## 6. Safety Mechanisms
+## 4. Safety Mechanisms
 
-- **Workspace Sandboxing & Path Traversal Protection:** Blocks paths outside `TaskPilot-AI`, `.env`, `.git`, `taskpilot.db`, and application source directories.
-- **No Overwrite & No Automatic Deletion:** Original uploaded files remain strictly read-only; deletion operations are blocked by policy.
-- **Human-in-the-Loop Approvals:** Workbook updates (`excel_updater`) and file moves (`file_organizer`) render inline preview cards inside the chat stream and pause until approved or rejected.
-- **Untrusted Document Protection:** Uploaded files and spreadsheet cells are treated purely as untrusted data and scanned for embedded instruction-override attempts.
+- **Workspace Sandboxing & Path Traversal Protection:** Blocks paths outside the project workspace, `.env`, `.git`, database files, and source directories.
+- **No Overwrite & No Automatic Deletion:** Original uploaded files remain strictly read-only; file deletion is blocked by policy.
+- **Human-in-the-Loop Approvals:** Workbook updates (`excel_updater`) and file moves (`file_organizer`) render inline Approval Cards inside the chat stream and pause until approved or rejected.
+- **Untrusted Document Protection:** Uploaded text and spreadsheet cells are scanned for embedded prompt-injection instructions and treated strictly as inert data.
 - **Secret Redaction & No Arbitrary Shell/`eval`:** `GEMINI_API_KEY` is read solely from `.env`/environment variables and automatically redacted in logs and SQLite records.
 
 ---
 
-## 7. Example Workflows
-
-### Conversational Multi-Turn Workflow
-1. **User:** *"Analyze my sales Excel."*
-2. **TaskPilot AI:** Asks the user to upload their `.xlsx`/`.csv` workbook (or reply `"use sample"`).
-3. **User:** Uploads `sample_sales.xlsx`.
-4. **TaskPilot AI:** Inspects both worksheets (`Sales_Data`, `Product_Catalog`) and asks to proceed or add instructions.
-5. **User:** *"Also generate a summary sheet."*
-6. **TaskPilot AI:** Combines the instructions, runs analysis, pauses with an inline Approval Card for the `Summary` worksheet, writes the new workbook upon approval, verifies it, and offers a downloadable `.xlsx` + grounded follow-up Q&A.
-
-### Full One-Shot Autopilot Workflow
-> *"Analyze this sales Excel file, calculate total revenue, identify the best-selling product, find missing values and duplicates, create a summary sheet, generate a report and organize the output files."*
-
-Executes `excel_analyzer` → `excel_updater` (approval gate) → `report_generator` → `file_organizer` (approval gate) → `file_verifier`, returning downloadable `.xlsx`, `.md`, and `.html` files plus interactive Plotly charts and Before-vs-After metrics.
-
----
-
-## 8. Installation & How to Run
+## 5. Installation & Setup
 
 ```bash
 # 1. Clone the repository
@@ -161,7 +107,7 @@ pip install -r requirements.txt
 # 4. Optional: Set GEMINI_API_KEY in .env for Gemini AI Mode
 copy .env.example .env
 
-# 5. Run TaskPilot AI
+# 5. Launch NexaFlow AI
 streamlit run app.py
 ```
 
@@ -169,17 +115,29 @@ Open `http://localhost:8501`.
 
 ---
 
-## 9. Testing Evidence
+## 6. Demo Steps (Track 1 – Excel Autopilot)
 
-- **`python -m pytest -v`:** **29 passed** across planner, tools, safety, executor, background jobs, persistent memory, and conversational multi-turn tests (`tests/test_conversation.py`, `tests/test_autopilot_e2e_and_jobs.py`, `tests/test_executor_and_db.py`, `tests/test_planner.py`, `tests/test_safety.py`, `tests/test_tools.py`).
-- **Streamlit `AppTest`:** All 7 sidebar pages (`AI Agent`, `Dashboard`, `File Analyzer`, `Execution History`, `Safety Center`, `Settings`, `About Project`) and the end-to-end suggestion-card + two-approval conversational workflow verified cleanly with zero exceptions.
-- **HTTP Health Check:** Live `streamlit run` verified (`/_stcore/health` → `200 ok`, `/` → `200`).
-- **Gemini Integration Status:** Implemented in `agent/planner.py`, `agent/conversation.py`, and `tools/text_summarizer.py`, ready when `GEMINI_API_KEY` is provided. Not live-tested in this environment because no API key is configured; all verified tests ran in Local Deterministic Mode.
+1. Open the **Chat** page (*"What can I help you get done?"*).
+2. Click **📊 Analyze Excel** (or upload your own `.xlsx` file and ask NexaFlow AI to analyze sales, create a summary sheet, generate a report, and organize output files).
+3. Expand the **Agent Activity** bar to inspect real execution stages, active tool, elapsed time, and step results.
+4. Review the inline **Approval Card** for `excel_updater` (`Summary` worksheet preview) and click **Approve**.
+5. Review the second **Approval Card** for `file_organizer` and click **Approve**.
+6. Inspect the **Completion Card** and download the updated `.xlsx` workbook, `.md` report, and `.html` report.
+7. Visit **Dashboard** to see real SQLite KPIs, success rate, tasks over time, tool usage distribution, recent activity feed, and generated files.
 
 ---
 
-## 10. Known Limitations
+## 7. Testing Evidence
 
-- Without `GEMINI_API_KEY`, TaskPilot AI runs in **Local Deterministic Mode** (rule-based NLU and planning, transparently labeled in the UI).
-- Background jobs run via in-process threads backed by SQLite, suited for single-node local/hackathon deployments.
-- `file_organizer` organizes top-level files in a target directory rather than recursive nested folder trees for safer previews.
+- **`python -m pytest -v`:** **31 passed** across conversation engine, planner, 8 tools, safety guardrails, background job recovery, Dashboard SQLite analytics, and branding asset checks.
+- **Streamlit `AppTest`:** All 6 workspace pages (`💬 Chat`, `📊 Dashboard`, `📁 Files & Data Workspace`, `📜 Activity History`, `🛡️ Safety Center`, `⚙️ Settings`), Excel Autopilot two-approval downloads, rejection flow, Dashboard Quick Actions, and conversation switching verified with zero exceptions.
+- **HTTP Health Check:** Live `streamlit run` verified (`/_stcore/health` → `200 ok`, `/` → `200`).
+- **Gemini Integration Status:** Implemented for when `GEMINI_API_KEY` is set in `.env`; not live-tested in this environment because no API key is configured. All verified runs executed in **Local Deterministic Mode**.
+
+---
+
+## 8. Remaining Limitations
+
+- Without `GEMINI_API_KEY`, NexaFlow AI runs in **Local Deterministic Mode** (rule-based NLU/planning, transparently labeled in the UI).
+- Background jobs run via in-process Python threads backed by SQLite, suited for single-node local/hackathon deployments.
+- `file_organizer` categorizes top-level files within the target workspace folder rather than deep recursive folder trees.

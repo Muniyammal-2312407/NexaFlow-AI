@@ -1,4 +1,4 @@
-"""Central configuration for TaskPilot AI."""
+"""Central configuration for NexaFlow AI."""
 
 from __future__ import annotations
 
@@ -8,10 +8,18 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+# Brand Identity
+APP_NAME = "NexaFlow AI"
+APP_TAGLINE = "From Intent to Action."
+
 # Base workspace paths
 PROJECT_ROOT = Path(__file__).resolve().parent
 load_dotenv(PROJECT_ROOT / ".env")
 
+ASSETS_DIR = PROJECT_ROOT / "assets"
+LOGO_ICON_PNG = ASSETS_DIR / "nexaflow_icon.png"
+LOGO_ICON_SVG = ASSETS_DIR / "nexaflow_icon.svg"
+LOGO_FULL_SVG = ASSETS_DIR / "nexaflow_logo.svg"
 SAMPLE_DATA_DIR = PROJECT_ROOT / "sample_data"
 DEMO_ORGANIZE_DIR = SAMPLE_DATA_DIR / "demo_workspace"
 UPLOADS_DIR = PROJECT_ROOT / "uploads"
@@ -21,10 +29,10 @@ WORKBOOKS_DIR = OUTPUTS_DIR / "workbooks"
 DB_DIR = PROJECT_ROOT / "data"
 DB_PATH = DB_DIR / "taskpilot.db"
 LOG_DIR = PROJECT_ROOT / "logs"
-LOG_FILE = LOG_DIR / "taskpilot.log"
+LOG_FILE = LOG_DIR / "nexaflow.log"
 
 # Ensure runtime directories exist
-for _directory in (UPLOADS_DIR, REPORTS_DIR, WORKBOOKS_DIR, DB_DIR, LOG_DIR, SAMPLE_DATA_DIR):
+for _directory in (ASSETS_DIR, UPLOADS_DIR, REPORTS_DIR, WORKBOOKS_DIR, DB_DIR, LOG_DIR, SAMPLE_DATA_DIR):
     _directory.mkdir(parents=True, exist_ok=True)
 
 # Allowed workspace roots for file operations (strictly sandboxed)
@@ -125,7 +133,9 @@ def get_runtime_config(
     max_retries: int | None = None,
 ) -> RuntimeConfig:
     """Build current runtime configuration from environment and optional overrides."""
-    env_provider = os.getenv("TASKPILOT_AI_PROVIDER", "auto").strip().lower()
+    env_provider = (
+        os.getenv("NEXAFLOW_AI_PROVIDER") or os.getenv("TASKPILOT_AI_PROVIDER", "auto")
+    ).strip().lower()
     provider = (preferred_provider or env_provider).lower()
     key_available = bool(get_gemini_api_key() and "your_" not in get_gemini_api_key().lower())
     if provider == "auto":

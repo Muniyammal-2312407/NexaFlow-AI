@@ -223,7 +223,7 @@ class ConversationEngine:
         # 1. Greeting or help inquiry
         if low in _GREETINGS and not uploaded_file_path:
             reply = (
-                f"Hello! I'm **TaskPilot AI** (running in **{cfg.active_mode}**).\n\n"
+                f"Hello! I'm **NexaFlow AI** (*From Intent to Action.* — running in **{cfg.active_mode}**).\n\n"
                 "Tell me what you'd like to automate—for example:\n"
                 "- Upload a `.xlsx` or `.csv` file and say **\"Analyze this sales Excel file, create a summary sheet, generate a report and organize the output files\"**\n"
                 "- Say **\"Organize files in demo_workspace\"** to preview safe file categorization\n"

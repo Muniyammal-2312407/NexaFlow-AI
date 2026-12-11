@@ -1,4 +1,4 @@
-"""TaskPilot AI — Midnight Indigo & Electric Violet Conversational AI Agent."""
+"""NexaFlow AI — From Intent to Action. (Track 1: Autopilot Autonomous Agent)."""
 
 from __future__ import annotations
 
@@ -14,8 +14,11 @@ from agent.executor import AgentExecutor
 from agent.job_manager import BackgroundJobManager
 from config import (
     ALLOWED_READ_EXTENSIONS,
+    APP_NAME,
+    APP_TAGLINE,
     DEFAULT_USER_ID,
     DEMO_ORGANIZE_DIR,
+    LOGO_ICON_PNG,
     SAMPLE_DATA_DIR,
     THEME,
     UPLOADS_DIR,
@@ -34,21 +37,26 @@ from tools.registry import ToolRegistry
 from tools.text_summarizer import run_text_summarizer
 from ui.components import (
     apply_dark_plotly_theme,
+    get_logo_data_uri,
+    render_app_header,
     render_approval_card,
     render_chat_message,
     render_compact_activity_panel,
-    render_mode_badge,
 )
 from ui.styles import inject_premium_css
-from utils.helpers import ensure_demo_organize_workspace, ensure_sample_sales_workbook
+from utils.helpers import (
+    ensure_demo_organize_workspace,
+    ensure_sample_sales_workbook,
+    list_recent_generated_files,
+)
 
 # Seed safe demo workspace and multi-sheet sample Excel workbook on startup
 ensure_demo_organize_workspace(reset=False)
 ensure_sample_sales_workbook(force=False)
 
 st.set_page_config(
-    page_title="TaskPilot AI — Autonomous AI Agent",
-    page_icon="✦",
+    page_title=f"{APP_NAME} — {APP_TAGLINE}",
+    page_icon=str(LOGO_ICON_PNG) if LOGO_ICON_PNG.exists() else "✦",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -126,9 +134,22 @@ def save_uploaded_file_safely(uploaded_file) -> Path:
     return save_uploaded_bytes_safely(uploaded_file.name, uploaded_file.getvalue())
 
 
+def _start_new_chat_and_maybe_run(prompt_text: str | None = None) -> None:
+    new_conv = conv_repo.create_conversation(
+        user_id=st.session_state.user_id,
+        title="New Conversation",
+    )
+    st.session_state.active_conversation_id = new_conv["conversation_id"]
+    st.session_state.last_execution = None
+    st.session_state.active_job_id = None
+    st.session_state.nav_page = "💬 Chat"
+    if prompt_text:
+        _process_chat_submission(prompt_text)
+
+
 def _process_chat_submission(prompt_text: str, uploaded_path: Path | None = None) -> None:
     cid = st.session_state.active_conversation_id
-    with st.spinner("Planning and executing tools..."):
+    with st.spinner("NexaFlow AI is understanding, planning, and executing..."):
         turn_out = conv_engine.handle_user_turn(
             conversation_id=cid,
             user_text=prompt_text,
@@ -176,13 +197,14 @@ def _handle_reject(approval_id: str) -> None:
 
 # ---------------- Left Sidebar (#191F38) ----------------
 with st.sidebar:
+    sidebar_logo = get_logo_data_uri(size_px=38)
     st.markdown(
-        """
-        <div class='tp-brand'>
-          <div class='tp-brand-icon'>✦</div>
+        f"""
+        <div class='nf-brand'>
+          {sidebar_logo}
           <div>
-            <div class='tp-brand-title'>TaskPilot AI</div>
-            <div class='tp-brand-sub'>Autonomous AI Agent</div>
+            <div class='nf-brand-title'>{APP_NAME}</div>
+            <div class='nf-brand-sub'>{APP_TAGLINE}</div>
           </div>
         </div>
         """,
@@ -190,14 +212,7 @@ with st.sidebar:
     )
 
     if st.button("＋ New Chat", type="primary", width="stretch"):
-        new_conv = conv_repo.create_conversation(
-            user_id=st.session_state.user_id,
-            title="New Conversation",
-        )
-        st.session_state.active_conversation_id = new_conv["conversation_id"]
-        st.session_state.last_execution = None
-        st.session_state.active_job_id = None
-        st.session_state.nav_page = "💬 Chat"
+        _start_new_chat_and_maybe_run()
         st.rerun()
 
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
@@ -205,9 +220,9 @@ with st.sidebar:
     nav_items = [
         "💬 Chat",
         "📊 Dashboard",
-        "📁 Files",
+        "📁 Files & Data Workspace",
         "📜 Activity History",
-        "🛡️ Safety",
+        "🛡️ Safety Center",
         "⚙️ Settings",
     ]
     selected_page = st.radio(
@@ -250,7 +265,7 @@ with st.sidebar:
 
     st.markdown(
         f"""
-        <div class='tp-user-footer'>
+        <div class='nf-user-footer'>
           <div><strong>{st.session_state.user_id}</strong> • Track 1 Autopilot</div>
           <div style='margin-top:2px;color:{THEME["secondary_accent"]};'>{runtime_cfg.active_mode}</div>
         </div>
@@ -269,21 +284,18 @@ if nav_page == "💬 Chat":
         active_conv = conv_repo.create_conversation(user_id=st.session_state.user_id)
         st.session_state.active_conversation_id = active_conv["conversation_id"]
 
-    # Minimal top header bar
-    top_l, top_r = st.columns([3, 1.4])
-    with top_l:
-        render_mode_badge(runtime_cfg)
-    with top_r:
-        if active_conv.get("attached_file_path"):
-            fname = Path(active_conv["attached_file_path"]).name
-            st.markdown(
-                f"<div style='text-align:right;'><span class='tp-file-chip'>📎 {fname}</span></div>",
-                unsafe_allow_html=True,
-            )
+    render_app_header(
+        title=APP_NAME,
+        subtitle=f"{APP_TAGLINE} • Autonomous Execution Workspace",
+        runtime_cfg=runtime_cfg,
+    )
+
+    if active_conv.get("attached_file_path"):
+        fname = Path(active_conv["attached_file_path"]).name
+        st.markdown(f"<span class='nf-file-chip'>📎 Active File: {fname}</span>", unsafe_allow_html=True)
 
     messages = conv_repo.list_messages(active_conv["conversation_id"])
 
-    # Compact expandable Agent Activity panel (never dominates the chat screen)
     live_job = job_manager.get_job(active_conv["last_job_id"]) if active_conv.get("last_job_id") else None
     if st.session_state.last_execution is not None and (
         not live_job or st.session_state.last_execution.job_id == live_job.get("job_id")
@@ -295,14 +307,17 @@ if nav_page == "💬 Chat":
     if messages or activity_snap.get("status") != "IDLE":
         render_compact_activity_panel(activity_snap)
 
-    # Empty state: clean centered hero + 4 compact suggestion cards
     if not messages:
+        welcome_logo = get_logo_data_uri(size_px=56)
         st.markdown(
-            """
-            <div class='tp-welcome-hero'>
-              <div class='tp-welcome-title'>TaskPilot AI</div>
-              <div class='tp-welcome-lead'>Your AI workspace for getting things done.</div>
-              <p class='tp-welcome-sub'>Tell me what you need. I'll plan it, use the right tools and complete the task safely.</p>
+            f"""
+            <div class='nf-welcome-hero'>
+              <div style='display:flex;justify-content:center;'>{welcome_logo}</div>
+              <div class='nf-welcome-heading'>What can I help you get done?</div>
+              <p class='nf-welcome-sub'>
+                NexaFlow AI executes real tasks—not just answers questions. Describe an objective or upload a file,
+                and I will plan steps, run verified tools, pause for your approval, and deliver completed outputs.
+              </p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -334,6 +349,13 @@ if nav_page == "💬 Chat":
                     st.rerun()
                 except (ValidationError, SafetyViolationError) as exc:
                     st.error(str(exc))
+
+        with st.expander("Example Multi-Turn Workflows", expanded=False):
+            st.markdown(
+                "- **Interactive Workbook Flow:** Type *\"Analyze my sales Excel.\"* → upload `.xlsx` → say *\"Also generate a summary sheet.\"* → approve and download.\n"
+                "- **Full Autopilot Pipeline:** Click **Analyze Excel** above to analyze `sample_sales.xlsx`, preview `Summary` sheet, generate `.md`/`.html` reports, organize output files, and verify on disk.\n"
+                "- **Safe Math & Document Summary:** Try *\"Calculate (4350 + 5800 + 2900) / 3 + sqrt(144)\"* or attach a `.txt` file."
+            )
     else:
         for msg in messages:
             def _retry_msg(mid: str, cid: str = active_conv["conversation_id"]) -> None:
@@ -364,7 +386,6 @@ if nav_page == "💬 Chat":
                     st.session_state.last_execution = res
                     st.rerun()
 
-    # Compact optional sample attachment & background toggle
     with st.popover("📎 Workspace Options", width="content"):
         sample_pick = st.selectbox(
             "Quick-attach sample file",
@@ -381,10 +402,9 @@ if nav_page == "💬 Chat":
             value=st.session_state.run_bg_mode,
         )
 
-    # Floating bottom composer with attachment, send, and stop mode
     is_running = bool(live_job and live_job["status"] in {"QUEUED", "RUNNING"})
     chat_payload = st.chat_input(
-        "Message TaskPilot AI...",
+        "Message NexaFlow AI...",
         key=f"chat_composer_{active_conv['conversation_id']}",
         accept_file=True,
         file_type=["xlsx", "csv", "txt", "md", "json"],
@@ -416,88 +436,185 @@ if nav_page == "💬 Chat":
 
 # ---------------- Page 2: Dashboard ----------------
 elif nav_page == "📊 Dashboard":
-    st.title("Dashboard")
-    render_mode_badge(runtime_cfg)
+    render_app_header(
+        title="Operations Dashboard",
+        subtitle=f"{APP_NAME} live metrics, execution analytics, and generated artifacts from SQLite.",
+        runtime_cfg=runtime_cfg,
+    )
+
+    # System Status & Quick Actions
+    qa_l, qa_1, qa_2, qa_3 = st.columns([2.2, 1, 1, 1])
+    with qa_l:
+        gemini_state = (
+            f"Gemini API Configured ({runtime_cfg.gemini_model})"
+            if runtime_cfg.has_gemini_key
+            else "Local Deterministic Mode (No API Key)"
+        )
+        st.markdown(
+            f"<div class='nf-card' style='padding:12px 16px;margin-bottom:0;'>"
+            f"<strong>System Status:</strong> <span style='color:{THEME['success']};'>● Operational</span> &nbsp;|&nbsp; "
+            f"<span class='nf-meta'>{gemini_state} • SQLite Active</span></div>",
+            unsafe_allow_html=True,
+        )
+    if qa_1.button("＋ New Task", type="primary", width="stretch"):
+        _start_new_chat_and_maybe_run()
+        st.rerun()
+    if qa_2.button("📊 Analyze Excel", width="stretch"):
+        _start_new_chat_and_maybe_run(
+            "Analyze sample_sales.xlsx, calculate total revenue, identify the best-selling product, "
+            "find missing values and duplicates, create a summary sheet, generate a report and organize the output files."
+        )
+        st.rerun()
+    if qa_3.button("📁 Organize Files", width="stretch"):
+        _start_new_chat_and_maybe_run("Organize files into categories in demo_workspace.")
+        st.rerun()
+
     st.write("")
-
     metrics = history_repo.get_dashboard_metrics()
-    jobs_list = job_manager.list_jobs(limit=25)
-    active_jobs_cnt = sum(1 for j in jobs_list if j["status"] in {"QUEUED", "RUNNING", "WAITING_FOR_APPROVAL"})
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.markdown(
-        f"<div class='tp-card'><div class='tp-kpi-label'>Total Tasks</div>"
-        f"<div class='tp-kpi-value'>{metrics['total_tasks']}</div></div>",
-        unsafe_allow_html=True,
-    )
-    c2.markdown(
-        f"<div class='tp-card'><div class='tp-kpi-label'>Completed</div>"
-        f"<div class='tp-kpi-value' style='color:{THEME['success']};'>{metrics['successful_tasks']}</div></div>",
-        unsafe_allow_html=True,
-    )
-    c3.markdown(
-        f"<div class='tp-card'><div class='tp-kpi-label'>Failed</div>"
-        f"<div class='tp-kpi-value' style='color:{THEME['danger']};'>{metrics['failed_tasks']}</div></div>",
-        unsafe_allow_html=True,
-    )
-    c4.markdown(
-        f"<div class='tp-card'><div class='tp-kpi-label'>Pending / Active</div>"
-        f"<div class='tp-kpi-value' style='color:{THEME['secondary_accent']};'>{active_jobs_cnt} • {metrics['pending_approvals']} Gate(s)</div></div>",
-        unsafe_allow_html=True,
-    )
+    # 6 Meaningful KPI Cards
+    k1, k2, k3, k4, k5, k6 = st.columns(6)
+    kpis = [
+        ("Total Tasks", str(metrics["total_tasks"]), THEME["text"], "All persisted runs"),
+        ("Completed", str(metrics["successful_tasks"]), THEME["success"], "Verified outputs"),
+        ("Failed", str(metrics["failed_tasks"]), THEME["danger"], "Error or blocked"),
+        ("Pending Approvals", str(metrics["pending_approvals"]), THEME["warning"], "Human gate active"),
+        ("Success Rate", f"{metrics['success_rate_pct']}%", THEME["secondary_accent"], "Completed / finished"),
+        ("Est. Time Saved*", f"{metrics['estimated_time_saved_minutes']}m", THEME["primary"], f"{metrics['total_execution_seconds']}s actual"),
+    ]
+    for col, (lbl, val, color, sub) in zip((k1, k2, k3, k4, k5, k6), kpis):
+        col.markdown(
+            f"<div class='nf-card' style='padding:14px 14px;'>"
+            f"<div class='nf-kpi-label'>{lbl}</div>"
+            f"<div class='nf-kpi-value' style='color:{color};font-size:24px;'>{val}</div>"
+            f"<div class='nf-kpi-sub'>{sub}</div></div>",
+            unsafe_allow_html=True,
+        )
 
+    st.caption("*Estimated Time Saved is calculated strictly from completed SQLite tasks vs. documented manual spreadsheet/reporting baselines.")
+
+    # Pending Approvals Shortcut
     pending_reqs = approval_mgr.list_requests(decision="PENDING")
     if pending_reqs:
         st.subheader(f"Pending Approvals ({len(pending_reqs)})")
         for req in pending_reqs[:3]:
             render_approval_card(req, on_approve=_handle_approve, on_reject=_handle_reject, key_prefix="dash")
 
-    recent_tasks = history_repo.list_tasks(limit=12)
-    col_tbl, col_chart = st.columns([1.6, 1.0])
-    with col_tbl:
-        st.subheader("Recent Tasks")
-        if recent_tasks:
-            summary_rows = [
-                {
-                    "Task ID": t["task_id"],
-                    "Request": t["user_request"][:60] + ("..." if len(t["user_request"]) > 60 else ""),
-                    "Status": t["status"],
-                    "Updated": t["updated_at"],
-                }
-                for t in recent_tasks
-            ]
-            st.dataframe(pd.DataFrame(summary_rows), width="stretch", hide_index=True)
+    # Charts: Tasks Over Time & Tool Usage Distribution
+    ch_l, ch_r = st.columns(2)
+    with ch_l:
+        st.subheader("Tasks Executed Over Time")
+        time_rows = history_repo.get_tasks_over_time()
+        if time_rows:
+            df_time = pd.DataFrame(time_rows)
+            fig_t = px.bar(
+                df_time,
+                x="day",
+                y=["completed", "failed"],
+                barmode="stack",
+                color_discrete_map={"completed": THEME["success"], "failed": THEME["danger"]},
+                labels={"day": "Date (UTC)", "value": "Tasks", "variable": "Outcome"},
+            )
+            fig_t.update_layout(margin=dict(l=16, r=16, t=20, b=16), height=290)
+            st.plotly_chart(apply_dark_plotly_theme(fig_t), width="stretch")
         else:
-            st.info("No tasks executed yet.")
+            st.markdown("<div class='nf-empty-state'>No task execution history yet. Run a task in Chat to populate trends.</div>", unsafe_allow_html=True)
 
-    with col_chart:
-        st.subheader("Task Status Breakdown")
-        chart_df = pd.DataFrame(
-            [
-                {"Status": "Completed", "Count": metrics["successful_tasks"]},
-                {"Status": "Failed", "Count": metrics["failed_tasks"]},
-                {"Status": "Pending Approval", "Count": metrics["awaiting_approval"]},
-            ]
+    with ch_r:
+        st.subheader("Tool Usage Distribution")
+        tool_dist = history_repo.get_tool_usage_distribution()
+        if tool_dist:
+            df_tools = pd.DataFrame(tool_dist)
+            fig_u = px.bar(
+                df_tools,
+                x="tool",
+                y="executions",
+                color_discrete_sequence=[THEME["primary"]],
+                labels={"tool": "Tool", "executions": "Executions"},
+            )
+            fig_u.update_layout(margin=dict(l=16, r=16, t=20, b=16), height=290)
+            st.plotly_chart(apply_dark_plotly_theme(fig_u), width="stretch")
+        else:
+            st.markdown("<div class='nf-empty-state'>No tool executions recorded yet.</div>", unsafe_allow_html=True)
+
+    # Recent Executions + Activity Feed
+    ex_col, feed_col = st.columns([1.35, 1.0])
+    with ex_col:
+        st.subheader("Recent Executions")
+        recent_tasks = history_repo.list_tasks(limit=10)
+        if recent_tasks:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Task ID": t["task_id"],
+                            "Request": t["user_request"][:55] + ("..." if len(t["user_request"]) > 55 else ""),
+                            "Status": t["status"],
+                            "Verification": t["verification_status"] or "-",
+                            "Timestamp": t["updated_at"],
+                        }
+                        for t in recent_tasks
+                    ]
+                ),
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.markdown("<div class='nf-empty-state'>No executed tasks found in SQLite.</div>", unsafe_allow_html=True)
+
+    with feed_col:
+        st.subheader("Agent Activity Feed")
+        feed_rows = history_repo.get_recent_activity_feed(limit=8)
+        if feed_rows:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Tool": f["tool_name"],
+                            "Status": f["status"],
+                            "ms": f["duration_ms"],
+                            "Time": f["created_at"][11:19],
+                        }
+                        for f in feed_rows
+                    ]
+                ),
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.markdown("<div class='nf-empty-state'>No recent step activity yet.</div>", unsafe_allow_html=True)
+
+    # Recent Generated Files
+    st.subheader("Recent Generated Files")
+    gen_files = list_recent_generated_files(limit=8)
+    if gen_files:
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Filename": g["name"],
+                        "Type": g["type"],
+                        "Size (KB)": g["size_kb"],
+                        "Modified": g["modified"],
+                        "Workspace Path": g["path"],
+                    }
+                    for g in gen_files
+                ]
+            ),
+            width="stretch",
+            hide_index=True,
         )
-        fig = px.bar(
-            chart_df,
-            x="Status",
-            y="Count",
-            color="Status",
-            color_discrete_map={
-                "Completed": THEME["success"],
-                "Failed": THEME["danger"],
-                "Pending Approval": THEME["warning"],
-            },
-        )
-        fig.update_layout(showlegend=False, margin=dict(l=16, r=16, t=24, b=16), height=290)
-        st.plotly_chart(apply_dark_plotly_theme(fig), width="stretch")
+    else:
+        st.markdown("<div class='nf-empty-state'>No generated workbooks or reports on disk yet.</div>", unsafe_allow_html=True)
 
 
-# ---------------- Page 3: Files ----------------
-elif nav_page == "📁 Files":
-    st.title("Files & Data Workspace")
-    st.caption("Upload and inspect Excel workbooks, CSV datasets, documents, or preview file organization.")
+# ---------------- Page 3: Files & Data Workspace ----------------
+elif nav_page == "📁 Files & Data Workspace":
+    render_app_header(
+        title="Files & Data Workspace",
+        subtitle="Upload and inspect Excel workbooks, CSV datasets, documents, or preview safe file organization.",
+        runtime_cfg=runtime_cfg,
+    )
 
     tab_xlsx, tab_csv, tab_txt, tab_org = st.tabs(
         ["Excel (.xlsx)", "CSV (.csv)", "Document (.txt / .md)", "Organize Preview"]
@@ -610,7 +727,9 @@ elif nav_page == "📁 Files":
                     target_path=str(DEMO_ORGANIZE_DIR),
                     proposed_changes=moves,
                 )
-                st.warning(f"Staged approval `{aid}`. Approve or reject in **Safety**.")
+                st.warning(f"Staged approval `{aid}`. Approve or reject in **Safety Center**.")
+            else:
+                st.markdown("<div class='nf-empty-state'>All files in demo_workspace are already organized. Click Reset Demo Messy Folder to test again.</div>", unsafe_allow_html=True)
         if col_b.button("Reset Demo Messy Folder"):
             ensure_demo_organize_workspace(reset=True)
             st.success("Demo workspace reset.")
@@ -618,7 +737,12 @@ elif nav_page == "📁 Files":
 
 # ---------------- Page 4: Activity History ----------------
 elif nav_page == "📜 Activity History":
-    st.title("Activity History")
+    render_app_header(
+        title="Activity History",
+        subtitle="Searchable execution records, multi-turn conversations, background jobs, and persistent user memory.",
+        runtime_cfg=runtime_cfg,
+    )
+
     tab_hist, tab_convs, tab_jobs, tab_mem = st.tabs(
         ["Tasks", "Conversations", "Background Jobs", "Agent Memory"]
     )
@@ -638,7 +762,7 @@ elif nav_page == "📜 Activity History":
                 if q_low in t["user_request"].lower() or q_low in t["task_id"].lower()
             ]
         if not tasks:
-            st.info("No matching execution records found.")
+            st.markdown("<div class='nf-empty-state'>No matching task execution records found.</div>", unsafe_allow_html=True)
         else:
             for t in tasks:
                 with st.expander(f"[{t['status']}] `{t['task_id']}` — {t['user_request'][:78]} ({t['created_at']})"):
@@ -655,7 +779,7 @@ elif nav_page == "📜 Activity History":
     with tab_convs:
         all_convs = conv_repo.list_conversations(user_id=st.session_state.user_id, limit=40)
         if not all_convs:
-            st.info("No conversations saved yet.")
+            st.markdown("<div class='nf-empty-state'>No conversations saved yet.</div>", unsafe_allow_html=True)
         else:
             for cv in all_convs:
                 msgs = conv_repo.list_messages(cv["conversation_id"])
@@ -695,7 +819,7 @@ elif nav_page == "📜 Activity History":
                 hide_index=True,
             )
         else:
-            st.info("No background jobs recorded yet.")
+            st.markdown("<div class='nf-empty-state'>No background jobs recorded yet.</div>", unsafe_allow_html=True)
 
     with tab_mem:
         snap = memory_store.get_memory_snapshot(user_id=st.session_state.user_id)
@@ -705,13 +829,13 @@ elif nav_page == "📜 Activity History":
             if snap["frequent_tools"]:
                 st.dataframe(pd.DataFrame(snap["frequent_tools"]), width="stretch", hide_index=True)
             else:
-                st.info("No tool usage recorded yet.")
+                st.markdown("<div class='nf-empty-state'>No tool usage recorded yet.</div>", unsafe_allow_html=True)
         with m2:
             st.subheader("Saved Preferences")
             if snap["preferences"]:
                 st.json(snap["preferences"])
             else:
-                st.info("No saved preferences yet.")
+                st.markdown("<div class='nf-empty-state'>No saved preferences yet.</div>", unsafe_allow_html=True)
 
         st.subheader("Remembered Outcomes")
         if snap["recent_outcomes"]:
@@ -732,7 +856,7 @@ elif nav_page == "📜 Activity History":
                 hide_index=True,
             )
         else:
-            st.info("No remembered task outcomes yet.")
+            st.markdown("<div class='nf-empty-state'>No remembered task outcomes yet.</div>", unsafe_allow_html=True)
 
         if st.button("Clear User Memory"):
             deleted = memory_store.clear_memory(user_id=st.session_state.user_id)
@@ -740,16 +864,21 @@ elif nav_page == "📜 Activity History":
             st.rerun()
 
 
-# ---------------- Page 5: Safety ----------------
-elif nav_page == "🛡️ Safety":
-    st.title("Safety & Permissions")
+# ---------------- Page 5: Safety Center ----------------
+elif nav_page == "🛡️ Safety Center":
+    render_app_header(
+        title="Safety Center",
+        subtitle="Human-in-the-loop approvals, permission rules, and audit history.",
+        runtime_cfg=runtime_cfg,
+    )
+
     st.markdown(
         """
-        <div class='tp-card'>
+        <div class='nf-card'>
           <strong>Workspace & Execution Guardrails</strong>
           <ul style='margin-bottom:0;'>
             <li>Original uploaded files are read-only and never overwritten or deleted.</li>
-            <li>Human approval is required before creating updated Excel workbooks or moving files.</li>
+            <li>Human approval is mandatory before creating updated Excel workbooks or moving files.</li>
             <li>Path traversal, arbitrary <code>eval</code>/<code>exec</code>, and shell commands are blocked.</li>
             <li>Untrusted document instructions are neutralized; API keys are redacted from logs.</li>
           </ul>
@@ -761,7 +890,7 @@ elif nav_page == "🛡️ Safety":
     pending_reqs = approval_mgr.list_requests(decision="PENDING")
     st.subheader(f"Pending Approvals ({len(pending_reqs)})")
     if not pending_reqs:
-        st.success("No pending approval requests.")
+        st.markdown("<div class='nf-empty-state'>No pending file modification requests.</div>", unsafe_allow_html=True)
     for req in pending_reqs:
         render_approval_card(req, on_approve=_handle_approve, on_reject=_handle_reject, key_prefix="sc")
 
@@ -787,13 +916,18 @@ elif nav_page == "🛡️ Safety":
             hide_index=True,
         )
     else:
-        st.info("No approval events recorded yet.")
+        st.markdown("<div class='nf-empty-state'>No approval events recorded yet.</div>", unsafe_allow_html=True)
 
 
 # ---------------- Page 6: Settings (includes About Project) ----------------
 elif nav_page == "⚙️ Settings":
-    st.title("Settings")
-    tab_ai, tab_ws, tab_about = st.tabs(["AI & Execution", "Workspace & Tools", "About Project"])
+    render_app_header(
+        title="Settings",
+        subtitle=f"Configure AI provider, execution preferences, workspace tools, and {APP_NAME} details.",
+        runtime_cfg=runtime_cfg,
+    )
+
+    tab_ai, tab_ws, tab_about = st.tabs(["AI & Execution", "Workspace & Tools", "About NexaFlow AI"])
 
     with tab_ai:
         st.markdown(
@@ -838,10 +972,10 @@ elif nav_page == "⚙️ Settings":
         )
 
     with tab_about:
-        st.subheader("About TaskPilot AI (Vlinder Track 1 – Autopilot)")
+        st.subheader(f"About {APP_NAME} — {APP_TAGLINE}")
         st.markdown(
-            """
-            **TaskPilot AI** is an autonomous conversational AI agent built for the **"Beyond the Chat Box – AI Agent Hackathon"** (**Track 1 – Autopilot**).
+            f"""
+            **{APP_NAME}** is an autonomous conversational AI agent built for the **"Beyond the Chat Box – AI Agent Hackathon"** by Vlinder (**Track 1 – Autopilot**).
 
             - **Problem:** Standard chatbots only give text advice instead of safely executing multi-step spreadsheet, reporting, and file workflows.
             - **Architecture:** Multi-turn Conversation Engine (`agent/conversation.py`), Planner (`agent/planner.py`), Checkpointed Executor & Background Jobs (`agent/executor.py`, `agent/job_manager.py`), 8-Tool Registry (`tools/`), Safety Layer (`safety/`), and SQLite persistence (`database/`).

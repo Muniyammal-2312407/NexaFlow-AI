@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from config import DEMO_ORGANIZE_DIR, SAMPLE_DATA_DIR
+from config import DEMO_ORGANIZE_DIR, OUTPUTS_DIR, SAMPLE_DATA_DIR
 
 
 def generate_id(prefix: str = "task") -> str:
@@ -78,7 +78,7 @@ def ensure_demo_organize_workspace(reset: bool = False) -> Path:
         demo_files = {
             "q1_sales_summary.csv": "product,revenue\nLaptop Pro,12000\nMouse,1500\n",
             "meeting_notes.txt": "Discussed Q1 product roadmap and AI agent automation milestones.\n",
-            "architecture_notes.md": "# TaskPilot Architecture\nModular planner, safety gate, and tools.\n",
+            "architecture_notes.md": "# NexaFlow Architecture\nModular planner, safety gate, and tools.\n",
             "brand_banner.svg": "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='40'></svg>\n",
             "etl_helper.py": "def normalize(val: str) -> str:\n    return val.strip().lower()\n",
             "archive_bundle.zip": "PK\x05\x06" + "\x00" * 18,
@@ -125,3 +125,28 @@ def ensure_sample_sales_workbook(force: bool = False) -> Path:
         catalog_df.to_excel(writer, sheet_name="Product_Catalog", index=False)
 
     return xlsx_path
+
+
+def list_recent_generated_files(limit: int = 12) -> list[dict[str, Any]]:
+    """Return actual generated .xlsx, .md, and .html files in outputs/ sorted newest first."""
+    if not OUTPUTS_DIR.exists():
+        return []
+    allowed = {".xlsx", ".md", ".html"}
+    files = [
+        p for p in OUTPUTS_DIR.rglob("*")
+        if p.is_file() and p.suffix.lower() in allowed
+    ]
+    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    results: list[dict[str, Any]] = []
+    for p in files[:limit]:
+        stat = p.stat()
+        results.append(
+            {
+                "name": p.name,
+                "type": p.suffix.lower().lstrip(".").upper(),
+                "size_kb": round(stat.st_size / 1024.0, 1),
+                "path": str(p),
+                "modified": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+            }
+        )
+    return results

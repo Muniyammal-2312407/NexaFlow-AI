@@ -1,7 +1,8 @@
-"""Reusable Midnight Indigo & Electric Violet UI components for TaskPilot AI."""
+"""Reusable Midnight Indigo & Electric Violet UI components for NexaFlow AI."""
 
 from __future__ import annotations
 
+import base64
 import html
 from pathlib import Path
 from typing import Any, Callable
@@ -10,7 +11,20 @@ import pandas as pd
 import plotly.io as pio
 import streamlit as st
 
-from config import RuntimeConfig, THEME
+from config import APP_NAME, APP_TAGLINE, LOGO_ICON_PNG, LOGO_ICON_SVG, RuntimeConfig, THEME
+
+
+def get_logo_data_uri(size_px: int = 36) -> str:
+    """Return an HTML img tag or inline SVG data URI for the NexaFlow logo."""
+    if LOGO_ICON_SVG.exists():
+        raw = LOGO_ICON_SVG.read_bytes()
+        b64 = base64.b64encode(raw).decode("ascii")
+        return f"<img src='data:image/svg+xml;base64,{b64}' width='{size_px}' height='{size_px}' alt='NexaFlow AI logo' style='border-radius:10px;display:block;'/>"
+    if LOGO_ICON_PNG.exists():
+        raw = LOGO_ICON_PNG.read_bytes()
+        b64 = base64.b64encode(raw).decode("ascii")
+        return f"<img src='data:image/png;base64,{b64}' width='{size_px}' height='{size_px}' alt='NexaFlow AI logo' style='border-radius:10px;display:block;'/>"
+    return "✦"
 
 
 def apply_dark_plotly_theme(fig: Any) -> Any:
@@ -18,8 +32,8 @@ def apply_dark_plotly_theme(fig: Any) -> Any:
     fig.update_layout(
         paper_bgcolor=THEME["card"],
         plot_bgcolor=THEME["chat_surface"],
-        font={"color": THEME["text"]},
-        title_font={"color": THEME["text"]},
+        font={"color": THEME["text"], "family": "Inter, Segoe UI, sans-serif"},
+        title_font={"color": THEME["text"], "size": 16},
         xaxis={"gridcolor": THEME["border"], "zerolinecolor": THEME["border"]},
         yaxis={"gridcolor": THEME["border"], "zerolinecolor": THEME["border"]},
     )
@@ -27,17 +41,42 @@ def apply_dark_plotly_theme(fig: Any) -> Any:
 
 
 def render_mode_badge(runtime_cfg: RuntimeConfig) -> None:
-    """Render compact mode badge clearly distinguishing Gemini vs Local Deterministic mode."""
+    """Render honest execution mode indicator clearly distinguishing Gemini vs Local mode."""
     if runtime_cfg.active_mode == "Gemini AI Mode":
         st.markdown(
-            f"<span class='tp-badge tp-badge-success'>● Gemini AI Mode ({html.escape(runtime_cfg.gemini_model)})</span>",
+            f"<span class='nf-badge nf-badge-success'>● Gemini AI Mode ({html.escape(runtime_cfg.gemini_model)})</span>",
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
-            "<span class='tp-badge tp-badge-info'>● Local Deterministic Mode</span>",
+            "<span class='nf-badge nf-badge-info'>● Local Deterministic Mode (Gemini API Not Configured)</span>",
             unsafe_allow_html=True,
         )
+
+
+def render_app_header(title: str, subtitle: str, runtime_cfg: RuntimeConfig) -> None:
+    """Render consistent branded page header with NexaFlow logo and status badge."""
+    logo_html = get_logo_data_uri(size_px=38)
+    badge_html = (
+        f"<span class='nf-badge nf-badge-success'>● Gemini AI ({html.escape(runtime_cfg.gemini_model)})</span>"
+        if runtime_cfg.active_mode == "Gemini AI Mode"
+        else "<span class='nf-badge nf-badge-info'>● Local Deterministic Mode</span>"
+    )
+    st.markdown(
+        f"""
+        <div class='nf-app-header'>
+          <div class='nf-app-header-left'>
+            {logo_html}
+            <div>
+              <h1 class='nf-page-title'>{html.escape(title)}</h1>
+              <div class='nf-meta'>{html.escape(subtitle)}</div>
+            </div>
+          </div>
+          <div>{badge_html}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def _collapse_to_seven_stages(raw_stages: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -59,10 +98,10 @@ def _collapse_to_seven_stages(raw_stages: list[dict[str, str]]) -> list[dict[str
 
 
 def render_compact_activity_panel(snapshot: dict[str, Any]) -> None:
-    """Compact expandable Agent Activity bar that never dominates the chat screen."""
+    """Collapsible Agent Activity panel showing stage statuses, tool names, elapsed time, and step results."""
     status = snapshot.get("status", "IDLE")
     stages_7 = _collapse_to_seven_stages(snapshot.get("stages", []))
-    task_short = str(snapshot.get("task_name", "Ready"))[:56]
+    task_short = str(snapshot.get("task_name", "Ready"))[:60]
 
     current_stage = "Ready"
     for item in stages_7:
@@ -87,36 +126,60 @@ def render_compact_activity_panel(snapshot: dict[str, Any]) -> None:
     with st.expander(expander_label, expanded=False):
         if status in {"RUNNING", "QUEUED"}:
             st.markdown(
-                f"<span class='tp-pulse-dot'></span><span style='color:{THEME['secondary_accent']};font-size:12.5px;font-weight:600;'>"
+                f"<span class='nf-pulse-dot'></span><span style='color:{THEME['secondary_accent']};font-size:13px;font-weight:600;'>"
                 f"Active tool: <code>{html.escape(str(snapshot.get('current_tool', '-')))}</code></span>",
                 unsafe_allow_html=True,
             )
 
         stage_css = {
-            "Completed": ("tp-st-completed", "✅"),
-            "Running": ("tp-st-running", "⚡"),
-            "Waiting for approval": ("tp-st-approval", "🛡️"),
-            "Failed": ("tp-st-failed", "❌"),
-            "Waiting": ("tp-st-waiting", "⏳"),
+            "Completed": ("nf-st-completed", "✅"),
+            "Running": ("nf-st-running", "⚡"),
+            "Waiting for approval": ("nf-st-approval", "🛡️"),
+            "Failed": ("nf-st-failed", "❌"),
+            "Waiting": ("nf-st-waiting", "⏳"),
         }
         pills_html = []
         for st_item in stages_7:
             st_status = st_item["status"]
-            css_cls, icon = stage_css.get(st_status, ("tp-st-waiting", "⏳"))
+            css_cls, icon = stage_css.get(st_status, ("nf-st-waiting", "⏳"))
             pills_html.append(
-                f"<div class='tp-stage-pill {css_cls}'>"
+                f"<div class='nf-stage-pill {css_cls}'>"
                 f"{icon} {html.escape(st_item['label'])}<br>"
-                f"<span style='font-size:10.5px;opacity:0.88;'>{html.escape(st_status)}</span>"
+                f"<span style='font-size:11px;opacity:0.88;'>{html.escape(st_status)}</span>"
                 f"</div>"
             )
-        st.markdown(f"<div class='tp-stage-grid'>{''.join(pills_html)}</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='nf-stage-grid'>{''.join(pills_html)}</div>", unsafe_allow_html=True)
 
         completed = snapshot.get("completed_steps", [])
         pending = snapshot.get("pending_steps", [])
         st.caption(
-            f"Tool: `{snapshot.get('current_tool', '-')}` • Duration: {snapshot.get('duration_ms', 0)} ms • "
+            f"Active Tool: `{snapshot.get('current_tool', '-')}` • "
+            f"Elapsed: {snapshot.get('duration_ms', 0)} ms • "
             f"{len(completed)} completed / {len(pending)} pending"
         )
+
+        if completed or pending:
+            step_rows = [
+                {
+                    "Step": s["step_number"],
+                    "Tool": s["tool"],
+                    "Status": s["status"],
+                    "Elapsed (ms)": s.get("duration_ms", 0),
+                    "Result": str(s.get("summary", ""))[:110],
+                }
+                for s in completed
+            ] + [
+                {
+                    "Step": p["step_number"],
+                    "Tool": p["tool"],
+                    "Status": "PENDING",
+                    "Elapsed (ms)": 0,
+                    "Result": p["title"],
+                }
+                for p in pending
+            ]
+            st.dataframe(pd.DataFrame(step_rows), width="stretch", hide_index=True)
+
         if snapshot.get("error_details"):
             st.error(f"Error: {snapshot['error_details']}")
 
@@ -127,7 +190,7 @@ def render_approval_card(
     on_reject: Callable[[str], None],
     key_prefix: str = "chat",
 ) -> None:
-    """Compact dark Approval Card inside conversation or Safety view."""
+    """Compact dark Approval Card inside conversation or Safety Center."""
     aid = req["approval_id"]
     action_type = req["action_type"]
     proposed = req["proposed_changes"]
@@ -149,15 +212,15 @@ def render_approval_card(
 
     st.markdown(
         f"""
-        <div class='tp-card' style='border-left: 4px solid {THEME["warning"]};'>
+        <div class='nf-card' style='border-left: 4px solid {THEME["warning"]};'>
           <div style='display:flex;justify-content:space-between;align-items:center;'>
             <strong>🛡️ Approval Required — {html.escape(action_title)}</strong>
-            <span class='tp-badge tp-badge-warning'>{html.escape(req["decision"])}</span>
+            <span class='nf-badge nf-badge-warning'>{html.escape(req["decision"])}</span>
           </div>
-          <div style='font-size:13px;color:{THEME["muted"]};margin:6px 0;'>
+          <div style='font-size:14px;color:{THEME["muted"]};margin:6px 0;'>
             {html.escape(changes_summary)}
           </div>
-          <div style='font-size:12px;'>
+          <div style='font-size:13px;'>
             <strong>File:</strong> <code>{html.escape(src_name)}</code> → <code>{html.escape(dst_name)}</code>
           </div>
         </div>
@@ -184,7 +247,7 @@ def render_approval_card(
 
 
 def render_completion_card(meta: dict[str, Any], key_ns: str) -> None:
-    """Compact dark Completion Card with results, files, verification, charts, and downloads."""
+    """Compact dark Completion Card with verified metrics, files, charts, and downloads."""
     ver_status = meta.get("verification_status", "PASSED")
     artifacts = [a for a in meta.get("artifacts", []) if a.get("path") and Path(a["path"]).exists()]
     proof = meta.get("proof_of_value") or {}
@@ -196,12 +259,12 @@ def render_completion_card(meta: dict[str, Any], key_ns: str) -> None:
 
     st.markdown(
         f"""
-        <div class='tp-card' style='border-left: 4px solid {THEME["success"]};'>
+        <div class='nf-card' style='border-left: 4px solid {THEME["success"]};'>
           <div style='display:flex;justify-content:space-between;align-items:center;'>
-            <strong><span class='tp-check-pop'>✅</span> Task Completed</strong>
-            <span class='tp-badge tp-badge-success'>Verified: {html.escape(str(ver_status))} • {exec_sec}s</span>
+            <strong><span class='nf-check-pop'>✅</span> Task Completed</strong>
+            <span class='nf-badge nf-badge-success'>Verified: {html.escape(str(ver_status))} • {exec_sec}s</span>
           </div>
-          <div style='font-size:12.5px;color:{THEME["muted"]};margin-top:6px;'>
+          <div style='font-size:13.5px;color:{THEME["muted"]};margin-top:6px;'>
             <strong>Tools:</strong> {html.escape(", ".join(meta.get("tools_selected", [])) or "-")} &nbsp;|&nbsp;
             <strong>Files Generated:</strong> {len(artifacts)}
           </div>
@@ -245,7 +308,7 @@ def render_chat_message(
     on_reject: Callable[[str], None],
     on_retry: Callable[[str], None] | None = None,
 ) -> None:
-    """Render elegant Midnight Indigo user or AI message bubble."""
+    """Render NexaFlow AI user or assistant message bubble."""
     role = msg["role"]
     msg_id = msg["message_id"]
     ts = msg.get("created_at", "")
@@ -254,12 +317,12 @@ def render_chat_message(
     msg_type = msg.get("message_type", "text")
 
     if role == "user":
-        chips = "".join(f"<span class='tp-file-chip'>📎 {html.escape(a)}</span> " for a in attachments)
+        chips = "".join(f"<span class='nf-file-chip'>📎 {html.escape(a)}</span> " for a in attachments)
         st.markdown(
             f"""
-            <div class='tp-msg-row'>
-              <div class='tp-msg-user'>
-                <div class='tp-msg-meta' style='text-align:right;'>You • {html.escape(ts)}</div>
+            <div class='nf-msg-row'>
+              <div class='nf-msg-user'>
+                <div class='nf-msg-meta' style='text-align:right;'>You • {html.escape(ts)}</div>
                 <div>{html.escape(msg["content"]).replace(chr(10), "<br>")}</div>
                 {f"<div>{chips}</div>" if chips else ""}
               </div>
@@ -269,15 +332,15 @@ def render_chat_message(
         )
         return
 
-    # AI message header & clean bordered surface
+    logo_sm = get_logo_data_uri(size_px=24)
     mode_tag = f" • {html.escape(str(meta.get('mode')))}" if meta.get("mode") else ""
     st.markdown(
         f"""
-        <div class='tp-msg-row' style='margin-bottom:4px;'>
-          <div class='tp-msg-assistant-head'>
-            <span class='tp-ai-avatar'>✦</span>
-            <strong style='font-size:13.5px;color:{THEME["text"]};'>TaskPilot AI</strong>
-            <span class='tp-msg-meta' style='margin:0;'>{html.escape(ts)}{mode_tag}</span>
+        <div class='nf-msg-row' style='margin-bottom:4px;'>
+          <div class='nf-msg-assistant-head'>
+            {logo_sm}
+            <strong style='font-size:14px;color:{THEME["text"]};'>{html.escape(APP_NAME)}</strong>
+            <span class='nf-msg-meta'>{html.escape(ts)}{mode_tag}</span>
           </div>
         </div>
         """,

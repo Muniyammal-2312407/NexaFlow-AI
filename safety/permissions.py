@@ -9,7 +9,7 @@ from config import ALLOWED_WORKSPACE_ROOTS, PROJECT_ROOT
 
 
 class SafetyViolationError(PermissionError):
-    """Raised when an operation attempts to violate TaskPilot AI safety boundaries."""
+    """Raised when an operation attempts to violate NexaFlow AI safety boundaries."""
 
 
 PROTECTED_FILES = {".env", ".env.local", "taskpilot.db", ".gitignore"}
@@ -32,7 +32,7 @@ def ensure_within_workspace(
     resolved_roots = [Path(r).resolve() for r in allowed_roots]
     if not any(resolved == root or resolved.is_relative_to(root) for root in resolved_roots):
         raise SafetyViolationError(
-            f"Access denied: '{resolved}' is outside the authorized TaskPilot workspace."
+            f"Access denied: '{resolved}' is outside the authorized NexaFlow workspace."
         )
 
     if resolved.name in PROTECTED_FILES:
@@ -68,5 +68,5 @@ def check_operation_permitted(operation: str) -> None:
     op = operation.strip().lower()
     if op in forbidden:
         raise SafetyViolationError(
-            f"Operation '{operation}' is permanently blocked by TaskPilot AI safety policy."
+            f"Operation '{operation}' is permanently blocked by NexaFlow AI safety policy."
         )

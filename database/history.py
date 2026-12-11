@@ -13,7 +13,7 @@ from utils.logger import redact_secrets
 
 
 class HistoryRepository:
-    """Persists and queries TaskPilot AI task executions and audit records."""
+    """Persists and queries NexaFlow AI task executions and audit records."""
 
     def __init__(self, db_path: Path = DB_PATH) -> None:
         self.db_path = db_path
@@ -137,13 +137,95 @@ class HistoryRepository:
             pending_approvals = conn.execute(
                 "SELECT COUNT(*) FROM safety_audit WHERE decision = 'PENDING'"
             ).fetchone()[0]
-            return {
-                "total_tasks": total,
-                "successful_tasks": succeeded,
-                "failed_tasks": failed,
-                "awaiting_approval": awaiting,
-                "pending_approvals": pending_approvals,
-            }
+            total_ms_row = conn.execute(
+                "SELECT COALESCE(SUM(duration_ms), 0) FROM task_steps"
+            ).fetchone()[0]
+
+            # Estimate manual minutes saved strictly from real COMPLETED tasks & their recorded tools
+            completed_rows = conn.execute(
+                "SELECT tools_selected FROM tasks WHERE status = 'COMPLETED'"
+            ).fetchall()
+
+        finished = succeeded + failed
+        success_rate = round((succeeded / finished) * 100.0, 1) if finished > 0 else 0.0
+
+        est_manual_min = 0.0
+        tool_minutes = {
+            "excel_analyzer": 6.0,
+            "csv_analyzer": 5.0,
+            "excel_updater": 5.0,
+            "report_generator": 5.0,
+            "file_organizer": 3.0,
+            "text_summarizer": 4.0,
+            "calculator": 1.0,
+            "file_verifier": 2.0,
+        }
+        for r in completed_rows:
+            try:
+                tools = json.loads(r["tools_selected"])
+            except Exception:
+                tools = []
+            est_manual_min += sum(tool_minutes.get(t, 2.0) for t in tools)
+
+        actual_exec_min = float(total_ms_row) / 60000.0
+        est_saved_min = round(max(0.0, est_manual_min - actual_exec_min), 1) if succeeded > 0 else 0.0
+
+        return {
+            "total_tasks": total,
+            "successful_tasks": succeeded,
+            "failed_tasks": failed,
+            "awaiting_approval": awaiting,
+            "pending_approvals": pending_approvals,
+            "success_rate_pct": success_rate,
+            "total_execution_seconds": round(float(total_ms_row) / 1000.0, 2),
+            "estimated_time_saved_minutes": est_saved_min,
+        }
+
+    def get_tasks_over_time(self, limit_days: int = 14) -> list[dict[str, Any]]:
+        """Aggregate real task counts per UTC date from SQLite."""
+        with db_session(self.db_path) as conn:
+            rows = conn.execute(
+                """
+                SELECT substr(created_at, 1, 10) AS day,
+                       COUNT(*) AS total,
+                       SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed,
+                       SUM(CASE WHEN status = 'FAILED' THEN 1 ELSE 0 END) AS failed
+                FROM tasks
+                GROUP BY day
+                ORDER BY day ASC
+                LIMIT ?
+                """,
+                (limit_days,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_tool_usage_distribution(self) -> list[dict[str, Any]]:
+        """Aggregate real executed step counts per tool from SQLite task_steps."""
+        with db_session(self.db_path) as conn:
+            rows = conn.execute(
+                """
+                SELECT tool_name AS tool, COUNT(*) AS executions
+                FROM task_steps
+                GROUP BY tool_name
+                ORDER BY executions DESC, tool_name ASC
+                """
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_recent_activity_feed(self, limit: int = 12) -> list[dict[str, Any]]:
+        """Fetch real recent step executions from SQLite for the operations feed."""
+        with db_session(self.db_path) as conn:
+            rows = conn.execute(
+                """
+                SELECT ts.task_id, ts.step_number, ts.step_title, ts.tool_name,
+                       ts.status, ts.duration_ms, ts.created_at
+                FROM task_steps ts
+                ORDER BY ts.id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [dict(r) for r in rows]
 
     def list_tasks(self, limit: int = 50, status_filter: str | None = None) -> list[dict[str, Any]]:
         query = "SELECT * FROM tasks"
