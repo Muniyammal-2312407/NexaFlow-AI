@@ -1,37 +1,32 @@
-# 🎬 TaskPilot AI (Track 1: Autopilot) — 3-Minute Demo Script
+# 🎬 TaskPilot AI (Track 1: Autopilot) — 3-Minute Live Demo Script
 
-**Goal:** Show TaskPilot AI automating a complete real-world Excel processing, reporting, and file organization workflow end-to-end with human-in-the-loop safety gates.
-
-**Pre-Demo Check (30 seconds before recording):**
-1. Start the app: `streamlit run app.py` and open `http://localhost:8501`.
-2. Ensure `sample_data/sample_sales.xlsx` is ready (automatically seeded on boot).
-3. Start on the **Dashboard** page.
+**Setup (before recording):**
+1. Run `streamlit run app.py` and open `http://localhost:8501`.
+2. You land directly on the **AI Agent** chat workspace (`New Chat` empty welcome state).
 
 ---
 
-## [0:00 – 0:30] Introduction & Track 1 Autopilot Problem
-- **Screen:** **Dashboard** (`Welcome to TaskPilot AI — Track 1: Autopilot`, KPI cards, Mode badge).
+## [0:00 – 0:30] Introduction & Conversational Agent Workspace
+- **On Screen:** Show the clean ChatGPT-style **AI Agent** workspace, left sidebar (`New Chat`, recent SQLite conversations, search, 7 pages), **Live Agent Activity** panel on the right, and the honest Mode badge (**Local Deterministic Mode** or **Gemini AI Mode**).
 - **Say:**
-  > "Hi! I built **TaskPilot AI** for **Track 1 – Autopilot** of the Vlinder *Beyond the Chat Box* hackathon. Most chatbots only generate text advice. TaskPilot AI automates a real, tedious multi-step workflow from start to finish: analyzing multi-sheet Excel workbooks, catching missing and duplicate data, updating the workbook with a formatted Summary sheet, generating reports, organizing output files, and verifying every artifact on disk—all under strict human approval gates."
+  > "Hi! This is **TaskPilot AI**, built for **Track 1 – Autopilot** of the Vlinder *Beyond the Chat Box* hackathon. Unlike normal chatbots that only output text, TaskPilot AI is a conversational autonomous agent: you talk to it naturally, upload Excel workbooks, watch every execution stage live, approve real file modifications, and download verified deliverables."
 
-## [0:30 – 1:30] Part 1 of Live Workflow — Excel Analysis & Approval Preview
-- **Screen:** Click **AI Agent** in the sidebar.
-- **Action:** Click **"📊 Excel Autopilot (Full)"** preset (which loads the full Excel prompt) and click **🚀 Execute Task**.
+## [0:30 – 1:10] Natural Multi-Turn Clarification & Context Combining
+- **Action:** Type `"Analyze my sales Excel."` and press Enter.
+- **On Screen:** Agent asks you to upload your workbook (or reply `"use sample"`).
+- **Action:** Click the paperclip in the bottom composer (or **Quick Sample Attachments → `sample_sales.xlsx`**) and upload `sample_sales.xlsx`.
 - **Say:**
-  > "Notice the **Local Deterministic Mode** badge—everything runs locally with real Pandas, OpenPyXL, and Plotly code, and if a Gemini API key is configured in `.env`, it seamlessly upgrades to Gemini AI planning.
-  > TaskPilot AI builds a 5-step plan: `excel_analyzer` → `excel_updater` → `report_generator` → `file_organizer` → `file_verifier`.
-  > Step 1 inspected both worksheets in `sample_sales.xlsx` (`Sales_Data` and `Product_Catalog`), found **21 rows**, **3 missing values**, **1 duplicate record**, calculated **$39,305.00** in total revenue, and identified **Laptop Pro 15** as the top-selling product.
-  > Now Step 2 (`excel_updater`) has paused at `AWAITING_APPROVAL`—showing the exact preview of the `Summary` worksheet while guaranteeing the original uploaded Excel file is never overwritten."
+  > "Notice it doesn't blindly guess—when a file is missing, it asks for it. Once uploaded, it inspects both worksheets (`Sales_Data` and `Product_Catalog`) read-only and summarizes what it can do."
+- **Action:** Or start a **New Chat** and click **"📊 Analyze an Excel spreadsheet."** to run the full Track 1 Autopilot workflow end-to-end.
 
-## [1:30 – 2:20] Part 2 — Human Approval, Resume, Reports & Output Organization
-- **Action:** Click **✅ Approve & Execute** on the workbook update approval card.
-- **Say:**
-  > "Once I approve, TaskPilot AI writes the new workbook preserving `Sales_Data` and `Product_Catalog` plus the formatted `Summary` tab, automatically generates Markdown and HTML reports with Plotly charts, and pauses once more before moving those output files into category folders (`Data/`, `Documents/`, `Code/`)."
-- **Action:** Click **✅ Approve & Execute** on the File Organizer approval card.
-- **Say:**
-  > "After approving output organization, `file_verifier` validates all 3 files on disk with SHA-256 and `openpyxl` checks. Look at the **Before vs. After Automation** card: an estimated ~19.3 minutes of manual auditing, formatting, and sorting completed in just a few seconds of tool execution—with downloadable `.xlsx`, `.md`, and `.html` files right below."
+## [1:10 – 2:25] Full Excel Autopilot Execution & Human Approval Gates
+- **On Screen:** Left chat shows the 5-step execution running; Right **Live Agent Activity** panel updates through `Understanding request`, `Planning task`, `Selecting tools`, `Checking permissions`, `Executing tools`, and pauses at `Waiting for approval`.
+- **Action:** Show the inline **Approval Card** for `excel_updater` (source `sample_sales.xlsx`, destination `sample_sales_updated_<task_id>.xlsx`, preview of `Summary` worksheet, original sheets preserved). Click **✅ Approve & Execute**.
+- **On Screen:** Agent writes the updated workbook, generates Markdown & HTML reports with Plotly charts, and pauses once more at the **File Organizer Approval Card** before moving the 3 generated deliverables into `Data/`, `Documents/`, and `Code/`.
+- **Action:** Click **✅ Approve & Execute**.
+- **On Screen:** Polished **Autopilot Execution Completed** card appears with verified `$39,305.00` total revenue, top product `Laptop Pro 15`, 3 missing values, 1 duplicate row, Before-vs-After value comparison (`~19.3 min` estimated manual effort vs a few seconds actual runtime), interactive Plotly charts, and **Download** buttons for `.xlsx`, `.md`, and `.html`.
 
-## [2:20 – 3:00] Background Jobs, Persistent Memory & Safety Center
-- **Action:** Briefly open **Execution History** (show `Background Jobs` + `Persistent Agent Memory` tabs) and **Safety Center** (show `Safety Audit Log`).
+## [2:25 – 3:00] Follow-Up Q&A, Persistence & Safety Center
+- **Action:** Ask a follow-up question in chat: `"What was the top-selling product?"` (Agent answers directly from real tool output). Briefly click **Execution History** (Conversations, Background Jobs, Agent Memory) and **Safety Center**.
 - **Say:**
-  > "Everything is backed by SQLite: persistent job checkpoints survive restarts without repeating completed file operations, user-scoped memory remembers preferences and tool frequencies without storing secrets, and every approval or rejection is permanently audited. Thank you!"
+  > "Every conversation, background job checkpoint, approval decision, and user-scoped memory record persists in SQLite across restarts—making TaskPilot AI reliable, auditable, and ready for real-world automation. Thank you!"

@@ -1,42 +1,43 @@
-# 🧭 TaskPilot AI — Autonomous AI Agent
+# 🧭 TaskPilot AI — Conversational Autonomous AI Agent
 
 **Selected Hackathon Track:** **Track 1 – Autopilot** (*Beyond the Chat Box – AI Agent Hackathon* by Vlinder)
 
-TaskPilot AI is an autonomous, human-in-the-loop task execution agent built with **Python**, **Streamlit**, **Pandas**, **OpenPyXL**, **Plotly**, and **SQLite** (with optional **Google Gemini API** integration). Unlike conventional chatbots that only output text suggestions, TaskPilot AI executes a complete multi-step real-world workflow from start to finish: analyzing multi-sheet Excel/CSV datasets, detecting missing and duplicate records, staging a formatted `Summary` worksheet for human approval, generating HTML & Markdown reports, organizing output files into folders, and verifying every artifact on disk.
+TaskPilot AI is a conversational, human-in-the-loop autonomous AI Agent built with **Python**, **Streamlit**, **Pandas**, **OpenPyXL**, **Plotly**, and **SQLite** (with optional **Google Gemini API** integration). Unlike a normal chatbot that only generates text, TaskPilot AI communicates naturally across multi-turn conversations, asks clarification questions when needed, combines follow-up instructions, builds structured plans, runs real tools, pauses for human approval before modifying files, verifies outputs on disk, and persists conversations, background jobs, and memory in SQLite.
 
 ---
 
-## 1. Problem Statement
+## 1. What Problem TaskPilot AI Solves
 
-Business analysts, students, and operations teams spend hours on repetitive spreadsheet auditing and reporting workflows:
-- Opening multi-sheet Excel workbooks to inspect columns, missing cells, and duplicate orders.
-- Manually computing totals, averages, min/max bounds, and best-selling products.
-- Building formatted summary tabs without accidentally overwriting source data.
-- Exporting reports, sorting generated deliverables into folders, and verifying everything is intact.
+Analysts, students, and operations teams spend hours on repetitive spreadsheet and reporting workflows:
+- Auditing multi-sheet Excel workbooks for missing values and duplicate rows.
+- Calculating revenue totals, averages, min/max bounds, and best-selling products.
+- Building formatted `Summary` worksheets without overwriting original data.
+- Generating HTML & Markdown reports, sorting output files into folders, and verifying deliverables.
 
-Standard chat interfaces only describe what to do, while unguarded agent scripts that run arbitrary `eval()` or shell commands risk silent data loss.
+Normal chatbots only reply with text instructions. TaskPilot AI **acts** end-to-end under strict safety guardrails.
 
-## 2. Track Selected: Track 1 – Autopilot
+## 2. Why It Is an AI Agent Rather Than a Normal Chatbot
 
-TaskPilot AI focuses exclusively on **Track 1 – Autopilot**:
-1. **Acts, not just writes:** Executes real data profiling, workbook creation, file organization, and disk verification.
-2. **Real-world file changes:** Creates formatted `.xlsx` workbooks (`Summary` tab), HTML/Markdown reports, and organized output directories—only after human approval.
-3. **Accurate information routing:** Passes structured metrics, charts, and artifact paths across steps via `AgentMemory` and SQLite checkpoints.
-4. **Proves real-world value:** Captures before-and-after metrics comparing an explicitly labeled manual time estimate against measured automation runtime.
+1. **Multi-Turn Intent & Clarification (`agent/conversation.py`):** Recognizes greetings, ambiguous requests, file uploads without instructions, additive follow-up instructions (*"Also generate a summary sheet"*), and grounded Q&A over real tool outputs.
+2. **Structured Planning & Dynamic Tool Selection (`agent/planner.py`):** Maps natural-language goals into validated multi-step plans across 8 tools (`ToolRegistry`).
+3. **Real-World Execution & Checkpoints (`agent/executor.py`, `agent/job_manager.py`):** Runs real Pandas/OpenPyXL/Plotly/file operations with bounded retries, background job checkpoints, duplicate prevention, and restart recovery.
+4. **Human-in-the-Loop Safety & Verification (`safety/`, `tools/file_verifier.py`):** Previews proposed workbook edits and file moves inside chat, waits for approval, verifies generated files with SHA-256 and `openpyxl`, and logs every decision.
 
-## 3. Real-World Problem & Proposed Solution
+---
 
-**Chosen Autopilot Workflow:** *Automated Excel/CSV Data Processing, Workbook Updating, Report Generation, and Output Organization.*
+## 3. How the Agent Works
 
-Given a natural-language prompt such as:
-> *"Analyze this sales Excel sheet, calculate total revenue, identify the best-selling product, find missing and duplicate records, update the workbook with a summary sheet, generate a report and organize the output files."*
-
-TaskPilot AI:
-1. Validates the uploaded `.xlsx` or `.csv` file inside a sandboxed workspace.
-2. Reads all worksheets via `openpyxl`/`pandas` without modifying the original file.
-3. Computes revenue totals, averages, min/max, top-selling product, missing values, and duplicate rows.
-4. Stages a preview of a new updated `.xlsx` workbook (`Summary` sheet + all preserved original sheets) and pauses for **Human Approval**.
-5. Writes the updated workbook upon approval, generates HTML/Markdown reports with interactive Plotly charts, stages output file organization for approval, organizes files into category folders, and verifies every file on disk with SHA-256 checksums and `openpyxl` validation.
+```text
+USER CONVERSATION
+  → INTENT UNDERSTANDING (clarification, follow-up, or execution)
+  → TASK PLANNING (Local Deterministic Planner or optional Gemini AI)
+  → TOOL SELECTION (8-tool structured registry)
+  → PERMISSION CHECK (workspace bounds, extension/size, prompt scan)
+  → REAL TOOL EXECUTION (with checkpoints & retries)
+  → HUMAN APPROVAL GATE (when creating updated workbooks or moving files)
+  → RESULT VERIFICATION (disk existence, SHA-256, openpyxl Summary check)
+  → FINAL RESPONSE (completion card, charts & downloadable artifacts)
+```
 
 ---
 
@@ -44,19 +45,21 @@ TaskPilot AI:
 
 ```text
 TaskPilot-AI/
-├── app.py                        # Streamlit AI SaaS Dashboard (7 navigation views)
-├── config.py                     # Theme, workspace boundaries, limits, env loading
-├── requirements.txt              # Reproducible Python dependencies
-├── .env.example                  # Template env file (never commit .env)
+├── app.py                        # Streamlit 7-page workspace (AI Agent primary chat screen)
+├── config.py                     # Theme (#F7F8FC, #FFFFFF, #5267E8), paths & limits
+├── requirements.txt              # Reproducible dependencies
+├── .env.example                  # Environment template (API keys never committed)
 ├── .gitignore                    # Excludes .env, data/, logs/, outputs/, uploads/
-├── README.md                     # Complete project documentation
-├── DEMO_SCRIPT.md                # 3-minute live demo walkthrough
-├── VLINDER_SUBMISSION_CHECKLIST.md
+│
+├── ui/
+│   ├── styles.py                 # Premium enterprise AI SaaS CSS styling
+│   └── components.py             # Chat bubbles, Live Activity Panel, Approval & Completion cards
 │
 ├── agent/
-│   ├── planner.py                # Local Deterministic Planner + optional Gemini Planner
-│   ├── executor.py               # 8-stage execution engine, checkpoints, retries, approval resume
-│   ├── verifier.py               # Independent verification of outputs & artifacts
+│   ├── conversation.py           # Multi-turn ConversationEngine + 8-stage activity snapshots
+│   ├── planner.py                # Local Deterministic Planner + optional Gemini JSON planner
+│   ├── executor.py               # 8-stage execution engine, checkpoints & approval resume
+│   ├── verifier.py               # Independent verification of tool outputs & artifacts
 │   ├── memory.py                 # Working AgentMemory snapshots & persistent memory bridge
 │   └── job_manager.py            # SQLite background job queue, deduplication & crash recovery
 │
@@ -78,7 +81,8 @@ TaskPilot-AI/
 │   └── approval.py               # Human approval queue & SQLite safety_audit table
 │
 ├── database/
-│   ├── db.py                     # SQLite schema initialization (6 tables)
+│   ├── db.py                     # SQLite schema initialization (8 tables)
+│   ├── conversations.py          # Persistent conversations & multi-turn message store
 │   ├── history.py                # Task history, step details & dashboard KPIs
 │   ├── jobs.py                   # Background job persistence & idempotency checks
 │   └── memory_store.py           # User-scoped persistent memory (outcomes, preferences, tool freq)
@@ -89,137 +93,93 @@ TaskPilot-AI/
 │
 ├── sample_data/
 │   ├── sample_sales.xlsx         # Multi-sheet sample sales workbook (Sales_Data + Product_Catalog)
-│   ├── sample_sales.csv          # Sample CSV sales dataset (21 rows, intentional nulls & duplicate)
-│   ├── sample_notes.txt          # Sample operations brief
+│   ├── sample_sales.csv          # Sample CSV sales dataset
+│   ├── sample_notes.txt          # Sample strategy document
 │   └── demo_workspace/           # Unorganized sample files for File Organizer demo
 │
-└── tests/
-    ├── test_planner.py
-    ├── test_tools.py
-    ├── test_safety.py
-    ├── test_executor_and_db.py
-    └── test_autopilot_e2e_and_jobs.py
+└── tests/                        # 29 automated pytest tests
 ```
 
 ---
 
-## 5. Technology Stack
+## 5. Tool Execution (`ToolRegistry`)
 
-| Layer | Technology |
-| --- | --- |
-| Frontend UI | Streamlit (`#F5F7FB`, `#243B64`, `#5B8DEF`, `#16A36A`, `#E6A23C`, `#202938`, `#FFFFFF`) |
-| Backend | Python 3.13 |
-| AI Integration (Optional) | Google Gemini API (`google-genai`) + Local Deterministic Fallback |
-| Data & Excel Automation | Pandas, NumPy, OpenPyXL |
-| Charts | Plotly |
-| Persistence | SQLite (`tasks`, `task_steps`, `safety_audit`, `execution_logs`, `background_jobs`, `agent_memory`) |
-| Testing | Pytest + Streamlit `AppTest` |
-
----
-
-## 6. Agent Execution Workflow
-
-```text
-User Input → Task Understanding → Planning → Tool Selection → Safety Check → Execution → Verification → Final Result
-```
-
-- **Background Job Manager (`agent/job_manager.py`):** Tracks jobs across `QUEUED`, `RUNNING`, `WAITING_FOR_APPROVAL`, `COMPLETED`, `FAILED`, and `REJECTED` states in SQLite, prevents duplicate execution via `idempotency_key`, preserves approval gates across app restarts, and recovers interrupted `RUNNING`/`QUEUED` jobs without repeating completed file operations.
-- **Persistent Agent Memory (`database/memory_store.py`):** Stores user-scoped task outcomes, workflow preferences, and frequently used tools in SQLite (never storing API keys, passwords, or PII), with inspection and clearing controls in the UI.
-
----
-
-## 7. Tool Descriptions (`ToolRegistry`)
-
-| Tool | Purpose | Mutating | Approval Required |
+| Tool | Role | Mutating | Approval Required |
 | --- | --- | :---: | :---: |
-| `csv_analyzer` | Profiles CSV rows/columns, stats, missing/duplicate rows, sales metrics, Plotly charts | No | No |
-| `excel_analyzer` | Reads multi-sheet `.xlsx` workbooks, lists worksheets, computes metrics & charts | No | No |
+| `csv_analyzer` | Reads CSV files, calculates metrics, detects missing/duplicate rows, builds charts | No | No |
+| `excel_analyzer` | Reads multi-sheet `.xlsx` workbooks, inspects sheets, computes metrics & charts | No | No |
 | `excel_updater` | Previews & creates a new `.xlsx` copy preserving original sheets + formatted `Summary` tab | Yes | Yes |
-| `text_summarizer` | Extracts key points & summaries from `.txt`/`.md` or inline text | No | No |
+| `text_summarizer` | Summarizes `.txt`/`.md` documents or pasted text | No | No |
 | `file_organizer` | Categorizes files by extension, previews moves, moves files after approval | Yes | Yes |
-| `report_generator` | Creates downloadable Markdown & HTML reports with embedded Plotly charts | Yes | No |
-| `calculator` | Evaluates math expressions safely using Python `ast.parse` whitelist | No | No |
-| `file_verifier` | Verifies saved `.xlsx`, `.md`, `.html` files (existence, size, SHA-256, `Summary` sheet) | No | No |
+| `report_generator` | Generates downloadable `.md` and `.html` reports with interactive Plotly charts | Yes | No |
+| `calculator` | Safe AST-based math evaluation (zero `eval()`/`exec()`) | No | No |
+| `file_verifier` | Verifies saved `.xlsx`, `.md`, `.html` files on disk (SHA-256 + `openpyxl` validation) | No | No |
 
 ---
 
-## 8. Safety Mechanisms
+## 6. Safety Mechanisms
 
-1. **Workspace Restrictions & Path Traversal Protection:** `ensure_within_workspace()` blocks paths outside `TaskPilot-AI`, `.env`, `.git`, `taskpilot.db`, and application source directories.
-2. **File Type & Size Validation:** Limits uploads to approved extensions (`.xlsx`, `.csv`, `.txt`, `.md`, `.json`) and `25 MB`.
-3. **Human Approval Before Modifications:** Both `excel_updater` and `file_organizer` stage exact previews in `safety_audit` and pause until approved. Rejections leave all files untouched.
-4. **Original File Preservation & No Deletion:** Original uploaded workbooks are never overwritten; file deletion is permanently blocked.
-5. **Untrusted Document Instruction Protection:** `scan_untrusted_document_text()` scans uploaded text and spreadsheet cells for embedded override/bypass directives, flags warnings, and treats document contents strictly as inert data.
-6. **Secret Redaction & No `eval`/Shell:** API keys live only in `.env`/environment variables, are automatically redacted from logs/DB, and zero `eval()`, `exec()`, or unrestricted shell commands are used.
+- **Workspace Sandboxing & Path Traversal Protection:** Blocks paths outside `TaskPilot-AI`, `.env`, `.git`, `taskpilot.db`, and application source directories.
+- **No Overwrite & No Automatic Deletion:** Original uploaded files remain strictly read-only; deletion operations are blocked by policy.
+- **Human-in-the-Loop Approvals:** Workbook updates (`excel_updater`) and file moves (`file_organizer`) render inline preview cards inside the chat stream and pause until approved or rejected.
+- **Untrusted Document Protection:** Uploaded files and spreadsheet cells are treated purely as untrusted data and scanned for embedded instruction-override attempts.
+- **Secret Redaction & No Arbitrary Shell/`eval`:** `GEMINI_API_KEY` is read solely from `.env`/environment variables and automatically redacted in logs and SQLite records.
 
 ---
 
-## 9. Installation & How to Run
+## 7. Example Workflows
+
+### Conversational Multi-Turn Workflow
+1. **User:** *"Analyze my sales Excel."*
+2. **TaskPilot AI:** Asks the user to upload their `.xlsx`/`.csv` workbook (or reply `"use sample"`).
+3. **User:** Uploads `sample_sales.xlsx`.
+4. **TaskPilot AI:** Inspects both worksheets (`Sales_Data`, `Product_Catalog`) and asks to proceed or add instructions.
+5. **User:** *"Also generate a summary sheet."*
+6. **TaskPilot AI:** Combines the instructions, runs analysis, pauses with an inline Approval Card for the `Summary` worksheet, writes the new workbook upon approval, verifies it, and offers a downloadable `.xlsx` + grounded follow-up Q&A.
+
+### Full One-Shot Autopilot Workflow
+> *"Analyze this sales Excel file, calculate total revenue, identify the best-selling product, find missing values and duplicates, create a summary sheet, generate a report and organize the output files."*
+
+Executes `excel_analyzer` → `excel_updater` (approval gate) → `report_generator` → `file_organizer` (approval gate) → `file_verifier`, returning downloadable `.xlsx`, `.md`, and `.html` files plus interactive Plotly charts and Before-vs-After metrics.
+
+---
+
+## 8. Installation & How to Run
 
 ```bash
 # 1. Clone the repository
 git clone https://github.com/<your-username>/TaskPilot-AI.git
 cd TaskPilot-AI
 
-# 2. Create and activate a virtual environment (recommended)
+# 2. (Optional) Create & activate a virtual environment
 python -m venv .venv
-# Windows PowerShell:
 .venv\Scripts\Activate.ps1
 
 # 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Optional: Configure Gemini API key (leave blank for Local Deterministic Mode)
+# 4. Optional: Set GEMINI_API_KEY in .env for Gemini AI Mode
 copy .env.example .env
 
-# 5. Run the application
+# 5. Run TaskPilot AI
 streamlit run app.py
 ```
 
-Open `http://localhost:8501` in your browser.
+Open `http://localhost:8501`.
 
 ---
 
-## 10. Demo Screenshots
+## 9. Testing Evidence
 
-> Add screenshots captured from your running app (`http://localhost:8501`):
-
-- `docs/screenshots/01_dashboard.png` — Dashboard KPIs, Pending Approvals & Recent Activity
-- `docs/screenshots/02_excel_autopilot.png` — 8-Stage Workflow, Excel Worksheet Inventory & Approval Preview
-- `docs/screenshots/03_proof_of_value.png` — Before vs. After Automation Value Card & Plotly Charts
-- `docs/screenshots/04_memory_and_jobs.png` — Background Jobs, Persistent Agent Memory & Safety Audit Log
+- **`python -m pytest -v`:** **29 passed** across planner, tools, safety, executor, background jobs, persistent memory, and conversational multi-turn tests (`tests/test_conversation.py`, `tests/test_autopilot_e2e_and_jobs.py`, `tests/test_executor_and_db.py`, `tests/test_planner.py`, `tests/test_safety.py`, `tests/test_tools.py`).
+- **Streamlit `AppTest`:** All 7 sidebar pages (`AI Agent`, `Dashboard`, `File Analyzer`, `Execution History`, `Safety Center`, `Settings`, `About Project`) and the end-to-end suggestion-card + two-approval conversational workflow verified cleanly with zero exceptions.
+- **HTTP Health Check:** Live `streamlit run` verified (`/_stcore/health` → `200 ok`, `/` → `200`).
+- **Gemini Integration Status:** Implemented in `agent/planner.py`, `agent/conversation.py`, and `tools/text_summarizer.py`, ready when `GEMINI_API_KEY` is provided. Not live-tested in this environment because no API key is configured; all verified tests ran in Local Deterministic Mode.
 
 ---
 
-## 11. Testing Evidence
+## 10. Known Limitations
 
-Executed `python -m pytest -v`:
-- **26 passed in 10.14s** across `tests/test_planner.py`, `tests/test_tools.py`, `tests/test_safety.py`, `tests/test_executor_and_db.py`, and `tests/test_autopilot_e2e_and_jobs.py`.
-- Verified **all 7 Streamlit sidebar pages** via `streamlit.testing.v1.AppTest` (`ALL_7_PAGES_OK`).
-- Verified live Streamlit server HTTP checks (`/_stcore/health` → `200 ok`, `/` → `200`).
-
----
-
-## 12. Verified Demo Results (Before vs. After)
-
-Running the Track 1 Autopilot prompt on `sample_data/sample_sales.xlsx`:
-
-| Stage | Observed Output |
-| --- | --- |
-| **Before Automation** | `sample_sales.xlsx` (`21` rows × `8` columns across `2` worksheets: `Sales_Data`, `Product_Catalog`); `3` missing values (`region`: 2, `revenue`: 1); `1` duplicate order (`ORD-1019`); estimated manual effort: **~19.3 min** *(explicit estimate)* |
-| **During Automation** | Planned 5 tools (`excel_analyzer` → `excel_updater` → `report_generator` → `file_organizer` → `file_verifier`); paused twice at Human Approval Gates (`apr_5ff2208e1b` workbook update, `apr_da6124ae2b` output organization); verified restart persistence (`WAITING_FOR_APPROVAL 1/5`) |
-| **After Automation** | Total Revenue: **\$39,305.00** (Avg: **\$1,965.25**); Top Product: **Laptop Pro 15** (**\$23,200.00**); new workbook saved with preserved `Sales_Data` + `Product_Catalog` + formatted `Summary` tab; `.md` & `.html` reports generated; 3 output files organized (`Data/`, `Documents/`, `Code/`) and verified on disk; actual measured tool execution time: **3.443s** |
-
----
-
-## 13. Limitations & Future Improvements
-
-### Known Limitations
-- Local Deterministic Mode uses rule-based intent extraction; complex free-form queries benefit from enabling Gemini AI Mode.
-- Background jobs execute via in-process Python threads backed by SQLite (designed for single-node local/student deployments rather than multi-server worker clusters).
-- File Organizer sorts top-level files within the target workspace folder rather than deep recursive trees for safer previews.
-
-### Future Improvements
-- Multi-sheet custom formula injection and pivot-summary templates in `excel_updater`.
-- Scheduled recurring autopilot runs and email/Slack notification connectors.
-- Multi-tenant PostgreSQL backend for cloud SaaS deployments.
+- Without `GEMINI_API_KEY`, TaskPilot AI runs in **Local Deterministic Mode** (rule-based NLU and planning, transparently labeled in the UI).
+- Background jobs run via in-process threads backed by SQLite, suited for single-node local/hackathon deployments.
+- `file_organizer` organizes top-level files in a target directory rather than recursive nested folder trees for safer previews.

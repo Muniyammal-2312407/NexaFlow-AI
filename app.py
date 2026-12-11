@@ -1,4 +1,4 @@
-"""TaskPilot AI — Track 1 Autopilot Autonomous Agent (Streamlit SaaS Frontend)."""
+"""TaskPilot AI — Premium Conversational Autonomous AI Agent (Track 1: Autopilot)."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ import pandas as pd
 import plotly.io as pio
 import streamlit as st
 
-from agent.executor import AgentExecutor, ExecutionResult
+from agent.conversation import ConversationEngine, build_activity_snapshot
+from agent.executor import AgentExecutor
 from agent.job_manager import BackgroundJobManager
 from config import (
-    AGENT_STAGES,
     ALLOWED_READ_EXTENSIONS,
     DEFAULT_USER_ID,
     DEMO_ORGANIZE_DIR,
@@ -20,6 +20,7 @@ from config import (
     UPLOADS_DIR,
     get_runtime_config,
 )
+from database.conversations import ConversationRepository
 from database.history import HistoryRepository
 from database.memory_store import PersistentMemoryStore
 from safety.approval import ApprovalManager
@@ -30,6 +31,13 @@ from tools.excel_analyzer import run_excel_analyzer
 from tools.file_organizer import run_file_organizer
 from tools.registry import ToolRegistry
 from tools.text_summarizer import run_text_summarizer
+from ui.components import (
+    render_approval_card,
+    render_chat_message,
+    render_live_activity_panel,
+    render_mode_badge,
+)
+from ui.styles import inject_premium_css
 from utils.helpers import ensure_demo_organize_workspace, ensure_sample_sales_workbook
 
 # Seed safe demo workspace and multi-sheet sample Excel workbook on startup
@@ -37,81 +45,13 @@ ensure_demo_organize_workspace(reset=False)
 ensure_sample_sales_workbook(force=False)
 
 st.set_page_config(
-    page_title="TaskPilot AI — Track 1 Autopilot Agent",
+    page_title="TaskPilot AI — Autonomous AI Agent",
     page_icon="🧭",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# Custom Modern AI SaaS Styling
-st.markdown(
-    f"""
-    <style>
-      .stApp {{
-          background-color: {THEME['background']};
-          color: {THEME['text']};
-      }}
-      section[data-testid="stSidebar"] {{
-          background-color: {THEME['primary']};
-          color: #FFFFFF;
-      }}
-      section[data-testid="stSidebar"] * {{
-          color: #F8FAFC;
-      }}
-      section[data-testid="stSidebar"] .stRadio label {{
-          padding: 6px 10px;
-          border-radius: 8px;
-      }}
-      .tp-card {{
-          background: {THEME['card']};
-          border: 1px solid {THEME['border']};
-          border-radius: 12px;
-          padding: 18px 20px;
-          margin-bottom: 14px;
-          box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04);
-      }}
-      .tp-kpi-label {{
-          font-size: 12px;
-          font-weight: 600;
-          color: {THEME['muted']};
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-      }}
-      .tp-kpi-value {{
-          font-size: 26px;
-          font-weight: 700;
-          color: {THEME['primary']};
-          margin-top: 4px;
-      }}
-      .tp-badge {{
-          display: inline-block;
-          padding: 4px 10px;
-          border-radius: 999px;
-          font-size: 12px;
-          font-weight: 600;
-      }}
-      .tp-badge-success {{ background: #DCFCE7; color: #166534; }}
-      .tp-badge-warning {{ background: #FEF3C7; color: #92400E; }}
-      .tp-badge-info {{ background: #DBEAFE; color: #1E40AF; }}
-      .tp-badge-danger {{ background: #FEE2E2; color: #991B1B; }}
-      .stage-pill {{
-          border-radius: 10px;
-          padding: 10px 8px;
-          text-align: center;
-          font-size: 12px;
-          font-weight: 600;
-          border: 1px solid {THEME['border']};
-          background: #FFFFFF;
-      }}
-      .stage-completed {{ border-color: {THEME['success']}; background: #ECFDF5; color: #065F46; }}
-      .stage-in_progress {{ border-color: {THEME['accent']}; background: #EFF6FF; color: #1E40AF; }}
-      .stage-awaiting_approval {{ border-color: {THEME['warning']}; background: #FFFBEB; color: #92400E; }}
-      .stage-failed {{ border-color: {THEME['danger']}; background: #FEF2F2; color: #991B1B; }}
-      .stage-pending {{ border-color: {THEME['border']}; background: #F8FAFC; color: {THEME['muted']}; }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+inject_premium_css()
 
 
 def init_session_state() -> None:
@@ -121,22 +61,26 @@ def init_session_state() -> None:
         st.session_state.max_retries = 2
     if "user_id" not in st.session_state:
         st.session_state.user_id = DEFAULT_USER_ID
+    if "nav_page" not in st.session_state:
+        st.session_state.nav_page = "AI Agent"
+    if "active_conversation_id" not in st.session_state:
+        st.session_state.active_conversation_id = None
     if "last_execution" not in st.session_state:
         st.session_state.last_execution = None
     if "active_job_id" not in st.session_state:
         st.session_state.active_job_id = None
     if "recovered_on_boot" not in st.session_state:
         st.session_state.recovered_on_boot = False
-    if "agent_prompt_input" not in st.session_state:
-        st.session_state.agent_prompt_input = (
-            "Analyze this sales Excel sheet, calculate total revenue, identify the best-selling product, "
-            "find missing and duplicate records, update the workbook with a summary sheet, "
-            "generate a report and organize the output files."
-        )
+    if "run_bg_mode" not in st.session_state:
+        st.session_state.run_bg_mode = False
+    if "stop_requested" not in st.session_state:
+        st.session_state.stop_requested = False
 
 
 init_session_state()
 
+conv_repo = ConversationRepository()
+conv_engine = ConversationEngine()
 executor = AgentExecutor(max_retries=st.session_state.max_retries)
 job_manager = BackgroundJobManager()
 history_repo = HistoryRepository()
@@ -149,31 +93,25 @@ if not st.session_state.recovered_on_boot:
     job_manager.recover_interrupted_jobs(run_async=True)
     st.session_state.recovered_on_boot = True
 
+# Restore or initialize active conversation from SQLite
+existing_convs = conv_repo.list_conversations(user_id=st.session_state.user_id, limit=40)
+if st.session_state.active_conversation_id is None:
+    if existing_convs:
+        st.session_state.active_conversation_id = existing_convs[0]["conversation_id"]
+    else:
+        fresh = conv_repo.create_conversation(user_id=st.session_state.user_id, title="New Conversation")
+        st.session_state.active_conversation_id = fresh["conversation_id"]
+        existing_convs = [fresh]
+
 runtime_cfg = get_runtime_config(
     preferred_provider=st.session_state.provider_override,
     max_retries=st.session_state.max_retries,
 )
 
 
-def render_mode_banner() -> None:
-    if runtime_cfg.active_mode == "Gemini AI Mode":
-        st.markdown(
-            f"<span class='tp-badge tp-badge-success'>● Gemini AI Mode ({runtime_cfg.gemini_model})</span> "
-            "<span style='color:#64748B;font-size:13px;'>Track 1 Autopilot • LLM Planning + Real Local Tool Execution</span>",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            "<span class='tp-badge tp-badge-info'>● Local Deterministic Mode (No API Key Required)</span> "
-            "<span style='color:#64748B;font-size:13px;'>Track 1 Autopilot • Rule-Based Planner + Real Pandas/OpenPyXL/Plotly Execution</span>",
-            unsafe_allow_html=True,
-        )
-
-
-def save_uploaded_file_safely(uploaded_file) -> Path:
-    data = uploaded_file.getvalue()
+def save_uploaded_bytes_safely(filename: str, data: bytes) -> Path:
     safe_name = validate_file_upload(
-        filename=uploaded_file.name,
+        filename=filename,
         size_bytes=len(data),
         allowed_extensions=ALLOWED_READ_EXTENSIONS,
     )
@@ -183,361 +121,371 @@ def save_uploaded_file_safely(uploaded_file) -> Path:
     return dest
 
 
-def render_stage_pipeline(stage_states: dict[str, str]) -> None:
-    cols = st.columns(len(AGENT_STAGES))
-    icons = {
-        "completed": "✅",
-        "in_progress": "⚡",
-        "awaiting_approval": "🛡️",
-        "failed": "❌",
-        "pending": "⏳",
-    }
-    for col, stage in zip(cols, AGENT_STAGES):
-        state = stage_states.get(stage, "pending")
-        icon = icons.get(state, "⏳")
-        col.markdown(
-            f"<div class='stage-pill stage-{state}'>{icon}<br>{stage}</div>",
-            unsafe_allow_html=True,
+def save_uploaded_file_safely(uploaded_file) -> Path:
+    return save_uploaded_bytes_safely(uploaded_file.name, uploaded_file.getvalue())
+
+
+def _process_chat_submission(prompt_text: str, uploaded_path: Path | None = None) -> None:
+    cid = st.session_state.active_conversation_id
+    with st.spinner("TaskPilot AI is understanding, planning, and executing..."):
+        turn_out = conv_engine.handle_user_turn(
+            conversation_id=cid,
+            user_text=prompt_text,
+            uploaded_file_path=uploaded_path,
+            user_id=st.session_state.user_id,
+            ai_provider=st.session_state.provider_override,
+            max_retries=st.session_state.max_retries,
+            run_async=st.session_state.run_bg_mode,
         )
+    if turn_out.get("execution_result") is not None:
+        res = turn_out["execution_result"]
+        st.session_state.last_execution = res
+        st.session_state.active_job_id = res.job_id
+    elif turn_out.get("job") is not None:
+        st.session_state.active_job_id = turn_out["job"]["job_id"]
+        st.session_state.last_execution = None
 
 
-def render_approval_box(req: dict, key_prefix: str) -> None:
-    """Render detailed preview and Approve/Reject controls for a pending approval request."""
-    action_type = req["action_type"]
-    st.warning(
-        f"🛡️ **Human Approval Required (`{req['approval_id']}`)** — "
-        f"Action: `{action_type}` | Target: `{req['target_path']}`"
+def _handle_approve(approval_id: str) -> None:
+    cid = st.session_state.active_conversation_id
+    out = conv_engine.handle_approval_in_conversation(
+        conversation_id=cid,
+        approval_id=approval_id,
+        approved=True,
     )
-    proposed = req["proposed_changes"]
+    if out.get("execution_result") is not None:
+        st.session_state.last_execution = out["execution_result"]
+        st.session_state.active_job_id = out["execution_result"].job_id
+    st.rerun()
 
-    if action_type == "excel_workbook_update" and isinstance(proposed, dict):
-        st.markdown(
-            f"- **Original Source (Preserved Untouched):** `{proposed.get('source_file', '')}`\n"
-            f"- **New Workbook Output:** `{proposed.get('target_output_file', '')}`\n"
-            f"- **Original Worksheets Preserved:** {', '.join(proposed.get('preserved_worksheets', []))}\n"
-            f"- **New Worksheet Added:** `{proposed.get('new_worksheet', 'Summary')}`"
+
+def _handle_reject(approval_id: str) -> None:
+    cid = st.session_state.active_conversation_id
+    conv_engine.handle_approval_in_conversation(
+        conversation_id=cid,
+        approval_id=approval_id,
+        approved=False,
+    )
+    if st.session_state.active_job_id:
+        j = job_manager.get_job(st.session_state.active_job_id)
+        if j:
+            st.session_state.last_execution = executor._build_result_from_job(j)
+    st.rerun()
+
+
+# ---------------- Left Sidebar ----------------
+with st.sidebar:
+    st.markdown(
+        """
+        <div class='tp-brand'>
+          <div class='tp-brand-icon'>🧭</div>
+          <div>
+            <div class='tp-brand-title'>TaskPilot AI</div>
+            <div class='tp-brand-sub'>Track 1 • Autopilot Agent</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if st.button("➕ New Chat", type="primary", width="stretch"):
+        new_conv = conv_repo.create_conversation(
+            user_id=st.session_state.user_id,
+            title="New Conversation",
         )
-        preview_rows = proposed.get("summary_preview_rows", [])
-        if preview_rows:
-            st.caption("Preview of `Summary` Worksheet Rows:")
-            st.dataframe(pd.DataFrame(preview_rows), width="stretch", hide_index=True)
-    elif isinstance(proposed, list) and proposed:
-        st.caption("Proposed File Organization Moves (No files deleted):")
-        st.dataframe(pd.DataFrame(proposed), width="stretch", hide_index=True)
+        st.session_state.active_conversation_id = new_conv["conversation_id"]
+        st.session_state.last_execution = None
+        st.session_state.active_job_id = None
+        st.session_state.nav_page = "AI Agent"
+        st.rerun()
 
-    c1, c2 = st.columns(2)
-    with c1:
-        if st.button("✅ Approve & Execute", key=f"{key_prefix}_app_{req['approval_id']}", type="primary"):
-            outcome = executor.resolve_approval(
-                req["approval_id"], approved=True, reason="Approved by user in UI"
-            )
-            st.success(outcome["summary"])
-            if outcome.get("resumed_result") is not None:
-                st.session_state.last_execution = outcome["resumed_result"]
+    st.markdown("---")
+    pages = [
+        "AI Agent",
+        "Dashboard",
+        "File Analyzer",
+        "Execution History",
+        "Safety Center",
+        "Settings",
+        "About Project",
+    ]
+    selected_page = st.radio(
+        "Workspace",
+        pages,
+        index=pages.index(st.session_state.nav_page) if st.session_state.nav_page in pages else 0,
+        label_visibility="collapsed",
+    )
+    if selected_page != st.session_state.nav_page:
+        st.session_state.nav_page = selected_page
+
+    st.markdown("---")
+    search_q = st.text_input(
+        "Search conversations",
+        placeholder="🔍 Search conversations...",
+        label_visibility="collapsed",
+    )
+    st.caption("Recent Conversations")
+    convs_to_show = conv_repo.list_conversations(
+        user_id=st.session_state.user_id,
+        search_query=search_q,
+        limit=12,
+    )
+    for conv_item in convs_to_show:
+        cid = conv_item["conversation_id"]
+        is_current = cid == st.session_state.active_conversation_id
+        prefix = "💬 " if not is_current else "👉 "
+        label = f"{prefix}{conv_item['title'][:28]}"
+        if st.button(label, key=f"conv_nav_{cid}", width="stretch"):
+            st.session_state.active_conversation_id = cid
+            st.session_state.nav_page = "AI Agent"
+            st.session_state.active_job_id = conv_item.get("last_job_id")
+            if conv_item.get("last_job_id"):
+                j = job_manager.get_job(conv_item["last_job_id"])
+                st.session_state.last_execution = executor._build_result_from_job(j) if j else None
+            else:
+                st.session_state.last_execution = None
             st.rerun()
-    with c2:
-        if st.button("⛔ Reject Changes", key=f"{key_prefix}_rej_{req['approval_id']}"):
-            outcome = executor.resolve_approval(
-                req["approval_id"], approved=False, reason="Rejected by user in UI"
-            )
-            st.info(outcome["summary"])
-            if st.session_state.active_job_id:
-                job = job_manager.get_job(st.session_state.active_job_id)
-                if job:
-                    st.session_state.last_execution = executor._build_result_from_job(job)
-            st.rerun()
-
-
-def render_proof_of_value(proof: dict) -> None:
-    if not proof or not proof.get("before"):
-        return
-    before = proof["before"]
-    after = proof["after"]
-    st.markdown("### Proof of Real-World Value (Before vs. After Automation)")
-    b_col, d_col, a_col = st.columns(3)
-    with b_col:
-        st.markdown(
-            f"""
-            <div class='tp-card' style='border-top: 4px solid #E6A23C;'>
-              <strong>Before Automation</strong><br>
-              <span style='font-size:13px;color:#64748B;'>Source: <code>{before.get('source_file', 'N/A')}</code></span><br>
-              • Rows / Worksheets: <b>{before.get('rows', 0)}</b> / <b>{before.get('worksheets', 0)}</b><br>
-              • Missing Values Found: <b>{before.get('missing_values_found', 0)}</b><br>
-              • Duplicate Records Found: <b>{before.get('duplicate_records_found', 0)}</b><br>
-              • Est. Manual Time*: <b>~{before.get('estimated_manual_minutes', 0)} min</b>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with d_col:
-        st.markdown(
-            """
-            <div class='tp-card' style='border-top: 4px solid #5B8DEF;'>
-              <strong>During Automation</strong><br>
-              • Structured Multi-Step Plan<br>
-              • Validated Tool Registry Execution<br>
-              • Human-in-the-Loop Approval Gate<br>
-              • SQLite Checkpoints & Audit Logs
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with a_col:
-        wb_name = Path(after["updated_workbook"]).name if after.get("updated_workbook") else "N/A"
-        st.markdown(
-            f"""
-            <div class='tp-card' style='border-top: 4px solid #16A36A;'>
-              <strong>After Automation</strong><br>
-              • Actual Execution Time: <b>{after.get('actual_automation_seconds', 0)}s</b><br>
-              • Updated Workbook: <code>{wb_name}</code><br>
-              • Summary Sheet Added: <b>{'Yes' if after.get('summary_sheet_added') else 'No'}</b><br>
-              • Artifacts / Verified: <b>{after.get('artifacts_generated', 0)}</b> / <b>{after.get('files_verified', 0)}</b>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    st.caption(f"*{before.get('estimate_disclaimer', 'Manual time is an estimate.')}")
-
-
-def render_execution_result(res: ExecutionResult) -> None:
-    st.markdown("### 8-Stage Agent Workflow")
-    render_stage_pipeline(res.stage_states)
-    st.write("")
-
-    status_badge_cls = {
-        "COMPLETED": "tp-badge-success",
-        "AWAITING_APPROVAL": "tp-badge-warning",
-        "FAILED": "tp-badge-danger",
-        "REJECTED": "tp-badge-warning",
-    }.get(res.status, "tp-badge-info")
 
     st.markdown(
         f"""
-        <div class='tp-card'>
-          <div style='display:flex;justify-content:space-between;align-items:center;'>
-            <div>
-              <strong>Task ID:</strong> <code>{res.task_id}</code> &nbsp;|&nbsp;
-              <strong>Job ID:</strong> <code>{res.job_id or '-'}</code> &nbsp;|&nbsp;
-              <strong>Mode:</strong> {res.mode}
-            </div>
-            <span class='tp-badge {status_badge_cls}'>{res.status}</span>
-          </div>
-          <p style='margin:10px 0 0 0;'><strong>Understood Intent:</strong> {res.plan.understood_intent}</p>
+        <div class='tp-user-footer'>
+          <strong>User:</strong> <code>{st.session_state.user_id}</code><br>
+          <strong>Mode:</strong> {runtime_cfg.active_mode}<br>
+          <strong>Tools:</strong> {len(registry.list_tools())} Registered • SQLite
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    if res.duplicate_prevented:
-        st.info("Duplicate execution prevented: returning existing tracked job/result for this idempotency key.")
 
-    if res.plan.fallback_reason:
-        st.info(res.plan.fallback_reason)
+nav_page = st.session_state.nav_page
 
-    if res.memory.security_warnings:
-        for warn in res.memory.security_warnings:
-            st.warning(f"🔒 **Untrusted Document Instruction Blocked:** {warn}")
 
-    # Inline Human Approval Gate
-    if res.status == "AWAITING_APPROVAL" and res.pending_approval_id:
-        req = approval_mgr.get_request(res.pending_approval_id)
-        if req and req["decision"] == "PENDING":
-            render_approval_box(req, key_prefix="inline")
-        elif req:
-            st.info(f"Approval `{res.pending_approval_id}` status: **{req['decision']}**")
+# ---------------- Page 1 (Primary): AI Agent ----------------
+if nav_page == "AI Agent":
+    active_conv = conv_repo.get_conversation(st.session_state.active_conversation_id)
+    if not active_conv:
+        active_conv = conv_repo.create_conversation(user_id=st.session_state.user_id)
+        st.session_state.active_conversation_id = active_conv["conversation_id"]
 
-    # Execution Plan & Step Timeline
-    with st.expander("🧭 Execution Plan & Tool Selection", expanded=False):
-        st.dataframe(pd.DataFrame(res.plan.to_dict_list()), width="stretch", hide_index=True)
-
-    st.markdown("### Execution Step Timeline")
-    for step in res.memory.step_results:
-        icon = "✅" if step["status"] == "COMPLETED" else ("🛡️" if step["status"] == "AWAITING_APPROVAL" else "❌")
-        with st.expander(
-            f"{icon} Step {step['step_number']}: {step['title']} — `{step['tool']}` ({step['status']} • {step['duration_ms']}ms • {step['attempts']} attempt(s))",
-            expanded=True,
-        ):
-            st.markdown(step["summary"])
-
-    with st.expander(f"🔎 Verification Report — Status: {res.verification.status}", expanded=False):
-        st.write(res.verification.summary)
-        for chk in res.verification.checks:
-            c_icon = "✅" if chk["passed"] else "❌"
-            st.write(f"{c_icon} **{chk['check']}** — {chk['detail']}")
-
-    st.markdown("### Final Result & Outputs")
-    st.markdown(res.final_response)
-
-    tabular_data = res.memory.tool_outputs.get("excel_analyzer") or res.memory.tool_outputs.get("csv_analyzer")
-    if tabular_data:
-        metrics = tabular_data.get("sales_metrics", {})
-        k1, k2, k3, k4 = st.columns(4)
-        k1.metric("Rows × Cols", f"{tabular_data.get('row_count', 0)} × {tabular_data.get('column_count', 0)}")
-        k2.metric(
-            "Total Revenue",
-            f"${metrics['total_revenue']:,.2f}" if "total_revenue" in metrics else "N/A",
+    # Header bar
+    h_left, h_right = st.columns([3, 1])
+    with h_left:
+        st.markdown(
+            f"<h2 style='margin:0;color:{THEME['text']};'>TaskPilot AI</h2>"
+            f"<div style='color:{THEME['muted']};font-size:14px;margin-bottom:6px;'>Autonomous AI Assistant</div>",
+            unsafe_allow_html=True,
         )
-        k3.metric("Missing Values", tabular_data.get("total_missing_values", 0))
-        k4.metric("Duplicates", tabular_data.get("duplicate_count", 0))
-
-        if tabular_data.get("worksheets"):
-            with st.expander(f"📑 Excel Worksheets ({tabular_data.get('worksheet_count', 0)})", expanded=False):
-                ws_summary = [
-                    {
-                        "Worksheet": w["worksheet"],
-                        "Primary": w["is_primary"],
-                        "Rows": w["row_count"],
-                        "Columns": w["column_count"],
-                        "Missing": w["missing_values"],
-                        "Duplicates": w["duplicate_rows"],
-                    }
-                    for w in tabular_data["worksheets"]
-                ]
-                st.dataframe(pd.DataFrame(ws_summary), width="stretch", hide_index=True)
-
-        if tabular_data.get("preview_rows"):
-            with st.expander("📋 Spreadsheet Data Preview", expanded=False):
-                st.dataframe(pd.DataFrame(tabular_data["preview_rows"]), width="stretch", hide_index=True)
-
-    if res.status == "COMPLETED":
-        render_proof_of_value(res.proof_of_value)
-
-    if res.memory.charts:
-        st.markdown("### Interactive Charts")
-        for idx, ch in enumerate(res.memory.charts):
-            fig = pio.from_json(ch["plotly_json"])
-            st.plotly_chart(fig, width="stretch", key=f"chart_{res.task_id}_{idx}")
-
-    # Downloadable Artifacts (Updated Excel Workbook + Markdown/HTML Reports)
-    valid_artifacts = [a for a in res.memory.artifacts if a.get("path") and Path(a["path"]).exists()]
-    if valid_artifacts:
-        st.markdown("### Downloadable Outputs (Workbook & Reports)")
-        dl_cols = st.columns(len(valid_artifacts))
-        for col, art in zip(dl_cols, valid_artifacts):
-            p = Path(art["path"])
-            col.download_button(
-                label=art["label"],
-                data=p.read_bytes(),
-                file_name=p.name,
-                mime=art["mime"],
-                key=f"dl_{res.task_id}_{p.name}",
+        render_mode_badge(runtime_cfg)
+    with h_right:
+        if active_conv.get("attached_file_path"):
+            fname = Path(active_conv["attached_file_path"]).name
+            st.markdown(
+                f"<div style='text-align:right;margin-top:8px;'><span class='tp-file-chip'>📎 Active File: {fname}</span></div>",
+                unsafe_allow_html=True,
             )
 
-    with st.expander("📜 Execution Logs (Secrets Redacted)", expanded=False):
-        st.dataframe(pd.DataFrame(res.memory.logs), width="stretch")
+    if runtime_cfg.active_mode != "Gemini AI Mode":
+        st.caption(
+            "Running in **Local Deterministic Mode** (no `GEMINI_API_KEY` set). "
+            "Intent parsing uses local deterministic rules while all Excel, CSV, report, and file actions run real code."
+        )
+
+    messages = conv_repo.list_messages(active_conv["conversation_id"])
+
+    # Determine Live Agent Activity snapshot
+    live_job = job_manager.get_job(active_conv["last_job_id"]) if active_conv.get("last_job_id") else None
+    if st.session_state.last_execution is not None and (
+        not live_job or st.session_state.last_execution.job_id == live_job.get("job_id")
+    ):
+        activity_snap = build_activity_snapshot(job=live_job, result=st.session_state.last_execution)
+    else:
+        activity_snap = build_activity_snapshot(job=live_job, result=None)
+
+    chat_col, activity_col = st.columns([2.2, 1.0], gap="large")
+
+    with chat_col:
+        if not messages:
+            st.markdown(
+                f"""
+                <div class='tp-welcome-box'>
+                  <h3 style='margin:0 0 8px 0;color:{THEME["text"]};'>Hello! I'm TaskPilot AI.</h3>
+                  <p style='margin:0;color:{THEME["muted"]};font-size:15px;'>
+                    I can help you automate repetitive tasks, analyze Excel files, generate reports and organize files.
+                  </p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            st.markdown("**Try an Autopilot task:**")
+            suggestions = [
+                (
+                    "📊 Analyze an Excel spreadsheet.",
+                    "Analyze sample_sales.xlsx, calculate total revenue, identify the best-selling product, find missing values and duplicates, create a summary sheet, generate a report and organize the output files.",
+                ),
+                (
+                    "📈 Generate a sales report.",
+                    "Analyze sample_sales.csv, calculate total revenue and average sales, and generate a report.",
+                ),
+                (
+                    "🔎 Find missing and duplicate data.",
+                    "Analyze sample_sales.xlsx to find missing values and duplicate records.",
+                ),
+                (
+                    "📁 Organize project files.",
+                    "Organize files into categories in demo_workspace.",
+                ),
+                (
+                    "📝 Summarize a document.",
+                    "Summarize sample_notes.txt and extract key points.",
+                ),
+                (
+                    "🧮 Calculate business metrics.",
+                    "Calculate (4350 + 5800 + 2900) / 3 + sqrt(144)",
+                ),
+            ]
+            s_cols_1 = st.columns(3)
+            s_cols_2 = st.columns(3)
+            for idx, (card_label, card_prompt) in enumerate(suggestions):
+                target_col = s_cols_1[idx] if idx < 3 else s_cols_2[idx - 3]
+                if target_col.button(card_label, key=f"sug_{idx}", width="stretch"):
+                    try:
+                        _process_chat_submission(card_prompt)
+                        st.rerun()
+                    except (ValidationError, SafetyViolationError) as exc:
+                        st.error(str(exc))
+        else:
+            # Scrollable conversation stream
+            for msg in messages:
+                def _retry_msg(mid: str, cid: str = active_conv["conversation_id"]) -> None:
+                    msgs_now = conv_repo.list_messages(cid)
+                    last_user = next((m for m in reversed(msgs_now) if m["role"] == "user"), None)
+                    if last_user:
+                        _process_chat_submission(last_user["content"])
+                        st.rerun()
+
+                render_chat_message(
+                    msg=msg,
+                    approval_mgr=approval_mgr,
+                    on_approve=_handle_approve,
+                    on_reject=_handle_reject,
+                    on_retry=_retry_msg,
+                )
+
+            # Show live background job bar if background execution is running
+            if live_job and live_job["status"] in {"QUEUED", "RUNNING"}:
+                with st.container(border=True):
+                    b1, b2 = st.columns([3, 1])
+                    b1.progress(
+                        min(100, max(0, int(live_job.get("progress_pct", 0)))),
+                        text=f"Background Job `{live_job['job_id']}`: Step {live_job['current_step']}/{live_job['total_steps']}",
+                    )
+                    if b2.button("🔄 Sync Result", width="stretch"):
+                        res = executor._build_result_from_job(live_job)
+                        conv_engine._record_execution_result_message(active_conv["conversation_id"], res)
+                        st.session_state.last_execution = res
+                        st.rerun()
+
+        # Quick workspace helper controls above composer
+        with st.expander("⚙️ Composer Options & Quick Sample Attachments", expanded=False):
+            opt1, opt2, opt3 = st.columns([1.4, 1.4, 1.2])
+            sample_pick = opt1.selectbox(
+                "Attach workspace sample",
+                ["None", "sample_sales.xlsx", "sample_sales.csv", "sample_notes.txt"],
+                label_visibility="collapsed",
+            )
+            if opt2.button("📎 Attach Selected Sample", width="stretch"):
+                if sample_pick != "None":
+                    sample_p = SAMPLE_DATA_DIR / sample_pick
+                    conv_repo.update_conversation(active_conv["conversation_id"], attached_file_path=str(sample_p))
+                    st.success(f"Attached `{sample_pick}` to conversation.")
+                    st.rerun()
+            st.session_state.run_bg_mode = opt3.checkbox(
+                "Run in background",
+                value=st.session_state.run_bg_mode,
+            )
+
+        # Bottom ChatGPT-style Composer with file upload & stop mode
+        is_running = bool(live_job and live_job["status"] in {"QUEUED", "RUNNING"})
+        chat_payload = st.chat_input(
+            "Ask TaskPilot AI to analyze an Excel file, summarize a doc, or organize outputs... (Shift+Enter for newline)",
+            key=f"chat_composer_{active_conv['conversation_id']}",
+            accept_file=True,
+            file_type=["xlsx", "csv", "txt", "md", "json"],
+            submit_mode="stop" if is_running else "submit",
+        )
+
+        if chat_payload is not None:
+            if is_running:
+                st.session_state.stop_requested = True
+                st.info("Stop signal noted for active background view.")
+            else:
+                if isinstance(chat_payload, str):
+                    user_text = chat_payload
+                    attached_files = []
+                else:
+                    user_text = getattr(chat_payload, "text", "") or ""
+                    attached_files = list(getattr(chat_payload, "files", []) or [])
+
+                saved_upload: Path | None = None
+                try:
+                    if attached_files:
+                        saved_upload = save_uploaded_file_safely(attached_files[0])
+                        st.toast(f"Uploaded `{saved_upload.name}` safely into workspace.")
+                    _process_chat_submission(user_text, uploaded_path=saved_upload)
+                    st.rerun()
+                except (ValidationError, SafetyViolationError) as exc:
+                    st.error(f"Safety / Validation Error: {exc}")
+
+    with activity_col:
+        render_live_activity_panel(activity_snap)
 
 
-# ---------------- Sidebar ----------------
-with st.sidebar:
-    st.markdown("## 🧭 TaskPilot AI")
-    st.caption("Track 1: Autopilot Agent")
-    st.markdown("---")
-    nav_page = st.radio(
-        "Navigation",
-        [
-            "Dashboard",
-            "AI Agent",
-            "File Analyzer",
-            "Execution History",
-            "Safety Center",
-            "Settings",
-            "About Project",
-        ],
-        label_visibility="collapsed",
-    )
-    st.markdown("---")
-    st.caption(f"Mode: **{runtime_cfg.active_mode}**")
-    st.caption(f"Tools: {len(registry.list_tools())} Registered")
-    st.caption(f"User Scope: `{st.session_state.user_id}`")
-    st.caption("Storage: SQLite Active")
-
-
-# ---------------- Page: Dashboard ----------------
-if nav_page == "Dashboard":
-    st.markdown(
-        """
-        <div class='tp-card' style='border-left: 5px solid #243B64;'>
-          <h2 style='margin:0 0 6px 0; color:#243B64;'>Welcome to TaskPilot AI — Track 1: Autopilot</h2>
-          <p style='margin:0; color:#64748B;'>
-            Autonomous multi-step Excel/CSV processing, workbook updating, report generation, and output file organization —
-            with human-in-the-loop safety approvals, background job recovery, and persistent SQLite memory.
-          </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    render_mode_banner()
+# ---------------- Page 2: Dashboard ----------------
+elif nav_page == "Dashboard":
+    st.title("📊 Autopilot Operations Dashboard")
+    render_mode_badge(runtime_cfg)
     st.write("")
 
     metrics = history_repo.get_dashboard_metrics()
-    jobs_list = job_manager.list_jobs(limit=10)
+    jobs_list = job_manager.list_jobs(limit=15)
     active_jobs_cnt = sum(1 for j in jobs_list if j["status"] in {"QUEUED", "RUNNING", "WAITING_FOR_APPROVAL"})
 
     c1, c2, c3, c4 = st.columns(4)
     c1.markdown(
-        f"<div class='tp-card'><div class='tp-kpi-label'>Total Tasks Executed</div>"
+        f"<div class='tp-card'><div class='tp-kpi-label'>Total Tasks</div>"
         f"<div class='tp-kpi-value'>{metrics['total_tasks']}</div></div>",
         unsafe_allow_html=True,
     )
     c2.markdown(
-        f"<div class='tp-card'><div class='tp-kpi-label'>Successful Tasks</div>"
+        f"<div class='tp-card'><div class='tp-kpi-label'>Completed Tasks</div>"
         f"<div class='tp-kpi-value' style='color:#16A36A;'>{metrics['successful_tasks']}</div></div>",
         unsafe_allow_html=True,
     )
     c3.markdown(
-        f"<div class='tp-card'><div class='tp-kpi-label'>Pending Approvals</div>"
-        f"<div class='tp-kpi-value' style='color:#E6A23C;'>{metrics['pending_approvals']}</div></div>",
+        f"<div class='tp-card'><div class='tp-kpi-label'>Failed Tasks</div>"
+        f"<div class='tp-kpi-value' style='color:#DC4545;'>{metrics['failed_tasks']}</div></div>",
         unsafe_allow_html=True,
     )
     c4.markdown(
-        f"<div class='tp-card'><div class='tp-kpi-label'>Background Jobs Active</div>"
-        f"<div class='tp-kpi-value' style='color:#5B8DEF;'>{active_jobs_cnt}</div></div>",
+        f"<div class='tp-card'><div class='tp-kpi-label'>Active / Pending Jobs</div>"
+        f"<div class='tp-kpi-value' style='color:#5267E8;'>{active_jobs_cnt} • {metrics['pending_approvals']} Gate(s)</div></div>",
         unsafe_allow_html=True,
     )
 
-    st.markdown("### Quick Launch — Autopilot Task")
-    q_col1, q_col2 = st.columns([3, 1])
-    with q_col1:
-        dash_prompt = st.text_input(
-            "Enter a task for TaskPilot AI",
-            value=st.session_state.agent_prompt_input,
-            key="dash_prompt_box",
-        )
-    with q_col2:
-        st.write("")
-        st.write("")
-        run_from_dash = st.button("🚀 Execute Task", type="primary", width="stretch")
-
-    if run_from_dash:
-        try:
-            with st.spinner("Planning, executing tools, and staging approvals..."):
-                result = executor.run_task(
-                    user_request=dash_prompt,
-                    ai_provider=st.session_state.provider_override,
-                    max_retries=st.session_state.max_retries,
-                    user_id=st.session_state.user_id,
-                )
-            st.session_state.last_execution = result
-            st.session_state.active_job_id = result.job_id
-            render_execution_result(result)
-        except (ValidationError, SafetyViolationError) as exc:
-            st.error(f"Blocked: {exc}")
-
-    # Approval Queue Shortcut on Dashboard
     pending_reqs = approval_mgr.list_requests(decision="PENDING")
     if pending_reqs:
-        st.markdown(f"### 🛡️ Pending Approval Queue ({len(pending_reqs)})")
+        st.subheader(f"Pending Approval Queue ({len(pending_reqs)})")
         for req in pending_reqs[:3]:
-            with st.container(border=True):
-                render_approval_box(req, key_prefix="dash")
+            render_approval_card(req, on_approve=_handle_approve, on_reject=_handle_reject, key_prefix="dash")
 
-    st.markdown("### Recent Activity")
-    recent_tasks = history_repo.list_tasks(limit=8)
+    st.subheader("Recent Task Executions")
+    recent_tasks = history_repo.list_tasks(limit=10)
     if recent_tasks:
         summary_rows = [
             {
                 "Task ID": t["task_id"],
-                "Request": t["user_request"][:70] + ("..." if len(t["user_request"]) > 70 else ""),
+                "Request": t["user_request"][:75] + ("..." if len(t["user_request"]) > 75 else ""),
                 "Tools": ", ".join(t["tools_selected"]),
                 "Status": t["status"],
                 "Verification": t["verification_status"] or "-",
@@ -547,116 +495,10 @@ if nav_page == "Dashboard":
         ]
         st.dataframe(pd.DataFrame(summary_rows), width="stretch", hide_index=True)
     else:
-        st.info("No tasks executed yet. Click **Execute Task** above or open **AI Agent**.")
+        st.info("No tasks executed yet. Start a task in the **AI Agent** chat workspace.")
 
 
-# ---------------- Page: AI Agent ----------------
-elif nav_page == "AI Agent":
-    st.title("🤖 Track 1 Autopilot — Autonomous AI Agent")
-    render_mode_banner()
-    st.write("")
-
-    st.markdown("**Preset Demo Scenarios:**")
-    p1, p2, p3, p4 = st.columns(4)
-    if p1.button("📊 Excel Autopilot (Full)", width="stretch"):
-        st.session_state.agent_prompt_input = (
-            "Analyze this sales Excel sheet, calculate total revenue, identify the best-selling product, "
-            "find missing and duplicate records, update the workbook with a summary sheet, "
-            "generate a report and organize the output files."
-        )
-        st.rerun()
-    if p2.button("📈 CSV Sales + Report", width="stretch"):
-        st.session_state.agent_prompt_input = (
-            "Analyze the sales dataset, calculate total revenue, identify missing values, "
-            "find the top-selling product and generate a report."
-        )
-        st.rerun()
-    if p3.button("📁 Safe File Organizer", width="stretch"):
-        st.session_state.agent_prompt_input = "Organize files into categories in demo_workspace."
-        st.rerun()
-    if p4.button("📝 Summarize Strategy Brief", width="stretch"):
-        st.session_state.agent_prompt_input = "Summarize sample_notes.txt and generate a report."
-        st.rerun()
-
-    col_left, col_right = st.columns([2, 1])
-    with col_left:
-        prompt_text = st.text_area(
-            "Natural Language Task",
-            value=st.session_state.agent_prompt_input,
-            height=115,
-        )
-        exec_mode = st.radio(
-            "Execution Mode",
-            ["Run Immediately (Interactive)", "Queue in Background (SQLite Job Manager)"],
-            horizontal=True,
-        )
-    with col_right:
-        uploaded = st.file_uploader(
-            "Upload Workspace File (.xlsx, .csv, .txt, .md)",
-            type=["xlsx", "csv", "txt", "md"],
-        )
-        sample_choice = st.selectbox(
-            "Or select sample workspace file",
-            ["Auto-detect from prompt", "sample_sales.xlsx", "sample_sales.csv", "sample_notes.txt"],
-        )
-
-    if st.button("🚀 Execute Task", type="primary"):
-        st.session_state.agent_prompt_input = prompt_text
-        attached_path: Path | None = None
-        try:
-            if uploaded is not None:
-                attached_path = save_uploaded_file_safely(uploaded)
-            elif sample_choice != "Auto-detect from prompt":
-                attached_path = SAMPLE_DATA_DIR / sample_choice
-
-            if exec_mode.startswith("Queue in Background"):
-                job, is_dup = job_manager.submit_job(
-                    user_request=prompt_text,
-                    attached_file_path=attached_path,
-                    ai_provider=st.session_state.provider_override,
-                    max_retries=st.session_state.max_retries,
-                    user_id=st.session_state.user_id,
-                    run_async=True,
-                )
-                st.session_state.active_job_id = job["job_id"]
-                st.success(f"Background job `{job['job_id']}` queued! Monitor progress below or in **Execution History → Background Jobs**.")
-            else:
-                with st.spinner("Running 8-stage autonomous execution pipeline..."):
-                    result = executor.run_task(
-                        user_request=prompt_text,
-                        attached_file_path=attached_path,
-                        ai_provider=st.session_state.provider_override,
-                        max_retries=st.session_state.max_retries,
-                        user_id=st.session_state.user_id,
-                    )
-                st.session_state.last_execution = result
-                st.session_state.active_job_id = result.job_id
-        except (ValidationError, SafetyViolationError) as exc:
-            st.error(f"Safety / Input Validation Error: {exc}")
-
-    # Live Background Job Monitor Banner if a job is active
-    if st.session_state.active_job_id:
-        live_job = job_manager.get_job(st.session_state.active_job_id)
-        if live_job:
-            with st.container(border=True):
-                j1, j2, j3 = st.columns([2, 2, 1])
-                j1.markdown(f"**Tracked Job:** `{live_job['job_id']}` | Status: **{live_job['status']}**")
-                j2.progress(
-                    min(100, max(0, int(live_job.get("progress_pct", 0)))),
-                    text=f"Step {live_job['current_step']} / {live_job['total_steps']} ({live_job['progress_pct']}%)",
-                )
-                if j3.button("🔄 Refresh Job Status"):
-                    st.session_state.last_execution = executor._build_result_from_job(live_job)
-                    st.rerun()
-            if live_job["status"] in {"WAITING_FOR_APPROVAL", "COMPLETED", "FAILED", "REJECTED"}:
-                st.session_state.last_execution = executor._build_result_from_job(live_job)
-
-    if st.session_state.last_execution is not None:
-        st.markdown("---")
-        render_execution_result(st.session_state.last_execution)
-
-
-# ---------------- Page: File Analyzer ----------------
+# ---------------- Page 3: File Analyzer ----------------
 elif nav_page == "File Analyzer":
     st.title("📂 Direct File & Workbook Tools")
     st.caption("Inspect Excel workbooks, CSV files, text documents, or preview File Organizer safely.")
@@ -784,10 +626,12 @@ elif nav_page == "File Analyzer":
             st.success("Demo workspace reset with mixed sample files.")
 
 
-# ---------------- Page: Execution History ----------------
+# ---------------- Page 4: Execution History ----------------
 elif nav_page == "Execution History":
-    st.title("📜 Execution History, Background Jobs & Agent Memory")
-    tab_hist, tab_jobs, tab_mem = st.tabs(["Task History", "Background Jobs", "Persistent Agent Memory"])
+    st.title("📜 Execution History, Conversations, Jobs & Memory")
+    tab_hist, tab_convs, tab_jobs, tab_mem = st.tabs(
+        ["Previous Tasks", "Conversation History", "Background Jobs", "Agent Memory"]
+    )
 
     with tab_hist:
         status_filter = st.selectbox(
@@ -811,8 +655,26 @@ elif nav_page == "Execution History":
                         if details["steps"]:
                             st.markdown("**Executed Steps:**")
                             st.dataframe(pd.DataFrame(details["steps"]), width="stretch")
+                        if details["logs"]:
+                            st.markdown("**Execution Logs:**")
+                            st.dataframe(pd.DataFrame(details["logs"]), width="stretch")
                         st.markdown("**Final Result:**")
                         st.markdown(details["final_result"] or "_Pending_")
+
+    with tab_convs:
+        all_convs = conv_repo.list_conversations(user_id=st.session_state.user_id, limit=40)
+        if not all_convs:
+            st.info("No conversations saved yet.")
+        else:
+            for cv in all_convs:
+                msgs = conv_repo.list_messages(cv["conversation_id"])
+                with st.expander(f"💬 {cv['title']} — `{cv['status']}` ({len(msgs)} message(s) • {cv['updated_at']})"):
+                    for m in msgs:
+                        st.markdown(f"**{m['role'].upper()}** ({m['created_at']}): {m['content'][:250]}")
+                    if st.button("Open in AI Agent", key=f"open_cv_{cv['conversation_id']}"):
+                        st.session_state.active_conversation_id = cv["conversation_id"]
+                        st.session_state.nav_page = "AI Agent"
+                        st.rerun()
 
     with tab_jobs:
         j_filter = st.selectbox(
@@ -883,13 +745,13 @@ elif nav_page == "Execution History":
             st.rerun()
 
 
-# ---------------- Page: Safety Center ----------------
+# ---------------- Page 5: Safety Center ----------------
 elif nav_page == "Safety Center":
-    st.title("🛡️ Safety & Approval Center")
+    st.title("🛡️ Safety & Security Center")
     st.markdown(
         """
         <div class='tp-card'>
-          <strong>Active Safety Guardrails:</strong>
+          <strong>Active Permissions & Guardrails:</strong>
           <ul>
             <li>Read-only file analysis by default; original uploaded files are NEVER overwritten or deleted.</li>
             <li>Human approval mandatory before creating updated Excel workbooks or moving output files.</li>
@@ -907,10 +769,9 @@ elif nav_page == "Safety Center":
     if not pending_reqs:
         st.success("No pending file modification requests.")
     for req in pending_reqs:
-        with st.container(border=True):
-            render_approval_box(req, key_prefix="sc")
+        render_approval_card(req, on_approve=_handle_approve, on_reject=_handle_reject, key_prefix="sc")
 
-    st.subheader("Safety Audit Log")
+    st.subheader("Approval, Rejection & Security Audit Log")
     all_reqs = approval_mgr.list_requests(limit=30)
     if all_reqs:
         audit_rows = [
@@ -930,13 +791,14 @@ elif nav_page == "Safety Center":
         st.info("No approval decisions recorded yet.")
 
 
-# ---------------- Page: Settings ----------------
+# ---------------- Page 6: Settings ----------------
 elif nav_page == "Settings":
-    st.title("⚙️ Agent, Memory & Provider Settings")
+    st.title("⚙️ Settings & Provider Configuration")
     st.markdown(
-        "Configure planning provider, retry limits, and user-scoped workflow preferences. "
-        "API keys are read strictly from environment variables (`GEMINI_API_KEY`) and are never logged or stored in SQLite."
+        f"**Gemini API Key Status:** {'✅ Configured in environment' if runtime_cfg.has_gemini_key else '⚠️ Not configured (Local Deterministic Mode active)'}"
     )
+    st.caption(f"Authorized Workspace Root: `{runtime_cfg.workspace_root}`")
+
     provider = st.selectbox(
         "AI Provider Mode",
         ["auto", "local", "gemini"],
@@ -971,17 +833,20 @@ elif nav_page == "Settings":
     st.dataframe(pd.DataFrame(tool_rows), width="stretch", hide_index=True)
 
 
-# ---------------- Page: About Project ----------------
+# ---------------- Page 7: About Project ----------------
 elif nav_page == "About Project":
     st.title("ℹ️ About TaskPilot AI (Track 1: Autopilot)")
     st.markdown(
         """
-        **TaskPilot AI** was built for the **"Beyond the Chat Box – AI Agent Hackathon"** by Vlinder under **Track 1 – Autopilot**.
+        **TaskPilot AI** is an autonomous conversational AI agent built for the **"Beyond the Chat Box – AI Agent Hackathon"** by Vlinder (**Track 1 – Autopilot**).
 
-        ### Real-World Autopilot Workflow
-        1. **Inspect & Analyze:** Validates and profiles multi-sheet Excel (`.xlsx`) and CSV datasets without modifying original files.
-        2. **Stage Workbook Updates:** Prepares a formatted `Summary` worksheet alongside preserved original worksheets and requests explicit human approval.
-        3. **Generate Reports & Organize Outputs:** Produces downloadable Markdown/HTML reports with interactive Plotly charts, organizes output files into clean category folders upon approval, and verifies every saved artifact on disk.
-        4. **Recoverable & Auditable:** Persists tasks, background jobs, safety approvals, and user-scoped agent memory in SQLite.
+        ### Problem Statement
+        Traditional chatbots only generate text advice—leaving users to manually inspect Excel workbooks, calculate revenue metrics, spot missing or duplicate rows, update summary sheets, build reports, and organize deliverables.
+
+        ### Architecture & Technology Stack
+        - **Conversation & Planning Layer:** Multi-turn context engine (`agent/conversation.py`) + planner (`agent/planner.py`) supporting Local Deterministic Mode and optional Google Gemini API.
+        - **Execution, Recovery & Verification:** 8-stage execution engine (`agent/executor.py`), SQLite background job recovery (`agent/job_manager.py`), and disk verifier (`tools/file_verifier.py`).
+        - **8-Tool Registry:** `csv_analyzer`, `excel_analyzer`, `excel_updater`, `text_summarizer`, `file_organizer`, `report_generator`, `calculator`, `file_verifier`.
+        - **Safety & Persistence:** Workspace sandboxing, untrusted document protection, human approval gates, and SQLite storage for conversations, tasks, jobs, audit logs, and user-scoped memory.
         """
     )

@@ -51,19 +51,34 @@ ALLOWED_ORGANIZE_EXTENSIONS = {
 DEFAULT_MAX_RETRIES = 2
 DEFAULT_GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
-# UI Theme Palette (Modern AI SaaS)
+# UI Theme Palette (Premium Conversational AI SaaS)
 THEME = {
-    "background": "#F5F7FB",
-    "primary": "#243B64",
-    "accent": "#5B8DEF",
+    "background": "#F7F8FC",
+    "sidebar": "#FFFFFF",
+    "primary": "#5267E8",
+    "accent": "#5267E8",
+    "secondary_accent": "#8495FF",
     "success": "#16A36A",
     "warning": "#E6A23C",
-    "danger": "#DC2626",
-    "text": "#202938",
-    "muted": "#64748B",
+    "danger": "#DC4545",
+    "text": "#172033",
+    "muted": "#667085",
     "card": "#FFFFFF",
-    "border": "#E2E8F0",
+    "border": "#E7EAF0",
 }
+
+# Friendly Activity Panel stage mapping
+ACTIVITY_STAGE_LABELS = [
+    ("User Input", "Understanding request"),
+    ("Task Understanding", "Understanding request"),
+    ("Planning", "Planning task"),
+    ("Tool Selection", "Selecting tools"),
+    ("Safety Check", "Checking permissions"),
+    ("Execution", "Executing tools"),
+    ("Approval Gate", "Waiting for approval"),
+    ("Verification", "Verifying results"),
+    ("Final Result", "Preparing final response"),
+]
 
 # Workflow stages shown in UI
 AGENT_STAGES = [
