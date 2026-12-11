@@ -51,20 +51,21 @@ ALLOWED_ORGANIZE_EXTENSIONS = {
 DEFAULT_MAX_RETRIES = 2
 DEFAULT_GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
-# UI Theme Palette (Premium Conversational AI SaaS)
+# UI Theme Palette (Midnight Indigo & Electric Violet)
 THEME = {
-    "background": "#F7F8FC",
-    "sidebar": "#FFFFFF",
-    "primary": "#5267E8",
-    "accent": "#5267E8",
-    "secondary_accent": "#8495FF",
-    "success": "#16A36A",
-    "warning": "#E6A23C",
-    "danger": "#DC4545",
-    "text": "#172033",
-    "muted": "#667085",
-    "card": "#FFFFFF",
-    "border": "#E7EAF0",
+    "background": "#101426",
+    "sidebar": "#191F38",
+    "chat_surface": "#141A30",
+    "card": "#1C2440",
+    "primary": "#7657F6",
+    "accent": "#7657F6",
+    "secondary_accent": "#A78BFA",
+    "text": "#F8FAFF",
+    "muted": "#A7AEC4",
+    "border": "#303956",
+    "success": "#22C993",
+    "warning": "#F5B84B",
+    "danger": "#F07878",
 }
 
 # Friendly Activity Panel stage mapping
