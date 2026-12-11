@@ -1,0 +1,13 @@
+TaskPilot AI — Q1 Operations & Automation Strategy Brief
+
+1. Executive Context
+During Q1 2026, engineering and analytics teams processed over 1,400 recurring operational tasks including CSV sales audits, weekly reporting, and workspace file cleanup. Manual execution consumed nearly 14 hours per week and introduced copy-paste errors in revenue summaries.
+
+2. Autonomous Agent Objectives
+To move beyond simple conversational chatbots, TaskPilot AI introduces a structured planning and execution pipeline. Each natural-language request is decomposed into discrete tool actions, verified against strict workspace safety rules, and logged into a persistent SQLite audit database.
+
+3. Safety and Governance Priorities
+All destructive or mutating file operations require explicit human-in-the-loop approval before execution. Arbitrary shell commands and unrestricted Python evaluation are strictly disabled. API keys remain isolated in environment variables and are redacted automatically from application logs.
+
+4. Key Outcomes Expected
+Automating dataset profiling, anomaly detection (missing values and duplicate rows), and downloadable Markdown/HTML report generation is projected to cut manual reporting time by 75% while preserving full auditability.
